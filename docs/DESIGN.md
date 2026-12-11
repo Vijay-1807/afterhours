@@ -21,3 +21,17 @@ The supplied Liquid Glass demo uses a bright circular rim and a specular highlig
 The date lens supports an SVG displacement filter where available, a standard CSS blur in supporting browsers, and a tinted fill without backdrop filters. High-contrast preferences use an opaque background, and reduced-motion preferences turn off the dialog entrance, confirmation animation and hover transitions.
 
 [Desktop preview](screenshots/discover-desktop.png) · [Mobile preview](screenshots/discover-mobile.png) · [Checkout preview](screenshots/ticket-checkout.png)
+
+
+## Event artwork
+
+Four separate images were generated with built-in OpenAI ImageGen and encoded as full-resolution, 1536 × 1024 WebP files in [public/events](../public/events/).
+
+Each prompt began with the same direction:
+
+> Original photographic asset for a contemporary Indian independent ticketing website. Landscape 3:2 editorial image, suitable for cropping to a wide hero and square thumbnails. Realistic photojournalism, natural film texture, rich restrained grading, visible subject details, no typography, logos, watermarks, split panels or collage.
+
+- [Concert](../public/events/concert.webp). Inside a large Mumbai warehouse converted into a concert venue at night. An anonymous electronic musician on a low stage, a packed crowd seen from behind, strong straight electric-blue lasers and amber beams cutting through light haze, real architectural steel rafters, bodies in silhouette. A wide handheld 24mm event photograph, atmospheric dark indigo with warm amber light on the center-right, crisp scene detail, authentic candid crowd. Keep the visual focus within the center half.
+- [Conference](../public/events/conference.webp). Modern independent design conference in Bengaluru in a warm textured concrete auditorium. A speaker in a simple dark outfit on a low stage giving a talk, audience shoulders in foreground, broad natural daylight and one amber lamp, discreet stage furniture, no visible slides or lettering. Elevated candid editorial photography, warm clay, honey and subtle charcoal.
+- [Sports](../public/events/sports.webp). Night football match in an intimate city stadium in Mumbai, photographed from the terraces. Fresh green pitch under crisp stadium floodlights, distant players in contrasting plain kits, spectators in lower corners, documentary photography, deep midnight navy and lively pitch green, no visible sponsorship or letters.
+- [Theatre](../public/events/theatre.webp). Intimate theatre in Mumbai during an evening performance, a single performer in a pool of warm light on a wooden stage, audience just visible in silhouettes, wine-red velvet curtain, tactile moody stage photo, warm incandescent glow, artful framing without glamor retouching.

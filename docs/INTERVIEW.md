@@ -4,7 +4,7 @@
 
 1. Open [the hosted demo](https://afterhours-production-82b107bd.up.railway.app) and show the event filters, the sold-out listing, and the running checkout total.
 2. Book one ticket for Night Signal with a personal customer account. Open My bookings and show the booking reference and original total. Cancel and check that the seat is available again.
-3. Open the [Box office](https://afterhours-production-82b107bd.up.railway.app/#box-office) with the public reviewer account from the README. For a demo of Add event, Edit, Add seats, and Delete, sign in with the seeded local administrator.
+3. Open the [Box office](https://afterhours-production-82b107bd.up.railway.app/#box-office) with the public reviewer account from the README. For a live demo of Add event, Edit, Add seats, and Delete, sign in to the [admin sandbox](https://admin-sandbox-production.up.railway.app/#box-office) with its public credentials in the README. Reset demo restores the sample listings.
 4. Open the booking tests and explain the cases below. Mention that Codex helped implement and test the system, and point to the saved chat records and the README AI disclosure.
 
 ## Two customers want the last seat
@@ -33,4 +33,4 @@ The test booked through the public API, restarted the Railway service, and obser
 
 ## Trade-offs to discuss
 
-SQLite fits a single hosted service and gives this kata an explicit transaction boundary. A busier system would need traffic and lock-contention measurements before changing its database topology. The local admin can demonstrate the entire write workflow, while the hosted reviewer login is scoped to read-only access on the shared demo.
+SQLite fits a single hosted service and gives this kata an explicit transaction boundary. A busier system would need traffic and lock-contention measurements before changing its database topology. The hosted reviewer account is scoped to read-only access on the main app. The writable sandbox serves the same controls from a temporary database on a separate Railway service. Its own signing key prevents a sandbox token from authenticating to the main application.

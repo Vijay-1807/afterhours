@@ -1,19 +1,21 @@
 # Afterhours
 
-[Open the live demo](https://afterhours-production-82b107bd.up.railway.app) · [Read the test report](docs/test-report.md) · [Interview walkthrough](docs/INTERVIEW.md) · [Open the AI chat records](prompts/)
+[Open the live demo](https://afterhours-production-82b107bd.up.railway.app) · [Open the admin sandbox](https://admin-sandbox-production.up.railway.app/#box-office) · [Read the test report](docs/test-report.md) · [Interview walkthrough](docs/INTERVIEW.md) · [Open the AI chat records](prompts/)
 
 Afterhours is a responsive event booking app for concerts, conferences, sports and theatre. Visitors can browse and filter the lineup. Signed-in customers can reserve tickets, view booking references and cancel before the event starts. The Box office gives administrators control over listings and ticket inventory.
 
 ## Reviewer quick-start
 
-1. **Inspect Box office online.** Open the [hosted Box office](https://afterhours-production-82b107bd.up.railway.app/#box-office) and select **Sign in**. Use the public, read-only reviewer account below. It can view listings, prices and seat availability.
-2. **Try booking and cancellation online.** Sign out of the reviewer account, [open the live demo](https://afterhours-production-82b107bd.up.railway.app) and register a customer account. Book **Night Signal**, then use **My bookings** to view or cancel your reservation.
-3. **Try admin changes locally.** [Run and seed the project](#run-locally) and sign in with the local administrator account. Use **Box office** to create, edit, restock or delete a listing.
+1. **Try all admin controls.** Open the [hosted admin sandbox](https://admin-sandbox-production.up.railway.app/#box-office), sign in with the sandbox administrator below, then use **Add event**, **Edit**, **Add seats** and **Delete**. **Reset demo** restores the sample events. Changes to listings and bookings are shared within this sandbox and are cleared on restart or reset.
+2. **Try booking and cancellation.** [Open the main live app](https://afterhours-production-82b107bd.up.railway.app) and create a customer account. Book **Night Signal**, then use **My bookings** to view or cancel the reservation.
+3. **Inspect live inventory.** Open the [main app’s Box office](https://afterhours-production-82b107bd.up.railway.app/#box-office) with the read-only reviewer account below.
 
-| Hosted reviewer sign-in | Value |
-| --- | --- |
-| Email | `box-office-review@afterhours.test` |
-| Password | `afterhours-review-demo` |
+| Hosted account | Email | Password |
+| --- | --- | --- |
+| Sandbox administrator | `sandbox-admin@afterhours.test` | `afterhours-sandbox-demo` |
+| Main app reviewer | `box-office-review@afterhours.test` | `afterhours-review-demo` |
+
+The sandbox runs on a separate Railway service with its own disposable SQLite database and signing key. The main app keeps customer reservations on its persistent volume.
 
 ## Screenshots
 
@@ -21,15 +23,15 @@ Afterhours is a responsive event booking app for concerts, conferences, sports a
 
 [![Full desktop event discovery page](docs/screenshots/discover-desktop.png)](docs/screenshots/discover-desktop.png)
 
-[Full checkout preview](docs/screenshots/ticket-checkout.png) · [Full booking history](docs/screenshots/my-bookings.png) · [Full administrator Box office](docs/screenshots/box-office.png)
+[Full checkout preview](docs/screenshots/ticket-checkout.png) · [Full booking history](docs/screenshots/my-bookings.png) · [Full admin sandbox](docs/screenshots/admin-sandbox-desktop.png) · [Local administrator Box office](docs/screenshots/box-office.png)
 
 ### Mobile
 
 <a href="docs/screenshots/discover-mobile.png"><img src="docs/screenshots/discover-mobile.png" width="230" alt="Full mobile event discovery page" /></a>
 <a href="docs/screenshots/ticket-checkout-mobile.png"><img src="docs/screenshots/ticket-checkout-mobile.png" width="230" alt="Mobile ticket checkout" /></a>
-<a href="docs/screenshots/box-office-mobile.png"><img src="docs/screenshots/box-office-mobile.png" width="230" alt="Full mobile reviewer Box office" /></a>
+<a href="docs/screenshots/admin-sandbox-mobile.png"><img src="docs/screenshots/admin-sandbox-mobile.png" width="230" alt="Full mobile admin sandbox with event management controls" /></a>
 
-[Visual design and accessibility settings](docs/DESIGN.md)
+[Mobile read-only Box office](docs/screenshots/box-office-mobile.png) · [Visual design and accessibility settings](docs/DESIGN.md)
 
 ## Run locally
 
@@ -67,6 +69,10 @@ Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Vite proxies `/api` to Expr
 Deploy one Railway service with a fresh volume mounted at `/data`. Railpack detects `npm run build` and `npm start`. Set the health check path to `/api/catalog` if you enable health checks in the dashboard. Set `DATABASE_PATH=/data/afterhours.sqlite`, `HOST=0.0.0.0`, `NODE_ENV=production` and `RAILPACK_NODE_VERSION=22`. Set a random `JWT_SECRET` of at least 32 characters and supply `ADMIN_EMAIL` and a private `ADMIN_PASSWORD` of at least 12 characters in the service variables.
 
 At startup, Railway supplies `RAILWAY_VOLUME_MOUNT_PATH`, which triggers hosted seeding. The hosted seed checks that the database file is inside the mounted volume. It adds the sample events and the configured admin. Set `ENABLE_REVIEWER_LOGIN=1` to seed the public read-only reviewer account. Reviewers can register their own customer accounts to book tickets. Subsequent starts reuse the same data. I verified this by booking through the public API, restarting the service in Railway, and checking that the booking, its price, the session and the seat count persisted. [Railway volume documentation](https://docs.railway.com/volumes)
+
+### Hosted admin sandbox setup
+
+Deploy the same project to a second Railway service without a volume. Set `ADMIN_SANDBOX=1`, `HOST=0.0.0.0`, `NODE_ENV=production`, `RAILPACK_NODE_VERSION=22`, and a separate random `JWT_SECRET`. The application creates a private temporary SQLite database and seeds the public sandbox administrator. The reset endpoint is available only on this service and requires its administrator role.
 
 ## Architecture and business rules
 
@@ -126,7 +132,7 @@ See the [test report](docs/test-report.md) for results and coverage. The Git his
 
 ## My AI Usage
 
-I used OpenAI Codex in this project to turn the assessment into test cases, build the TypeScript API and SQLite schema, implement the React interface, and run browser and API verification. I used OpenAI ImageGen within Codex to create the four fictional event photographs. Codex did substantial implementation work, including writing the test and application code and preparing this documentation. For the interface revision, I used Firecrawl to review the supplied glass references and Playwright to check the new layout and reduced-motion behavior. The AI-assisted commits include a co-author trailer.
+I used OpenAI Codex in this project to turn the assessment into test cases, build the TypeScript API and SQLite schema, implement the React interface, and run browser and API verification. I used built-in OpenAI ImageGen within Codex to create and refresh the four fictional event photographs. Codex did substantial implementation work, including writing the test and application code and preparing this documentation. For the interface revision, I used Firecrawl to review the supplied glass references and Playwright to check the new layout and reduced-motion behavior. The AI-assisted commits include a co-author trailer.
 
 The workflow that helped most was using executable tests as feedback. The browser tests caught a keyboard-focus bug after dismissing a dialog, and the API tests exposed two booking edge cases before the corresponding fixes. Those checks made it possible to verify outcomes that screenshots alone could not show, especially whether inventory is decremented once and restored once.
 
