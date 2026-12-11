@@ -5,7 +5,7 @@ Verified on December 11, 2026 using Node.js 22.19.0 and Playwright on Windows.
 | Check | Command | Result |
 | --- | --- | --- |
 | API integration | `npm test` | 17 passed, 0 failed |
-| API coverage | `npm run coverage` | 96.82% lines, 84.36% branches, 96.43% functions |
+| API coverage | `npm run coverage` | 96.86% lines, 84.70% branches, 98.25% functions |
 | Type check and production build | `npm run build` | Passed |
 | Chromium end-to-end | `npm run test:e2e` | 7 passed, 0 failed |
 | Firefox and WebKit core flows | `npm run test:e2e:cross-browser` | 3 passed per engine, 0 failed |
@@ -13,6 +13,7 @@ Verified on December 11, 2026 using Node.js 22.19.0 and Playwright on Windows.
 | Railway retry after restart | Submit checkout, restart, replay the same key, cancel | Original receipt returned, one seat consumed, seat restored on cancellation |
 | Live reviewer access | Open Box office at 390 px and check API permissions | Passed · inventory visible, booking and seat changes denied |
 | Live admin sandbox | Add, Edit, Add seats, Delete, Reset at 390 px | Passed. Main event IDs and seat counts were unchanged. |
+| Matching demo sign-in | Sign in as demo administrator and customer locally and on Railway. Exercise guest browsing, event changes, booking and cancellation. | Passed. The main Railway app rejected the demo admin login and token. |
 | Local preview | `GET /` and `GET /api/catalog` | HTTP 200, four seeded events |
 
 ## API integration scenarios
@@ -31,7 +32,7 @@ Verified on December 11, 2026 using Node.js 22.19.0 and Playwright on Windows.
 12. The public reviewer can inspect the Box office and is denied event changes and bookings.
 13. A receipt can be replayed after the response is lost and the final seat is sold.
 14. Matching concurrent requests share a receipt. Conflicting and malformed keys leave inventory untouched, and different customers use separate key scopes.
-15. The sandbox supports event management and reset without changing the main database.
+15. The sandbox supports guest discovery, the shared demo logins, customer checkout, and administrator management and reset without changing the main database.
 16. Hosted seeding rejects missing or default admin credentials and a database outside the mounted volume.
 17. Repeated hosted seeding creates one configured admin and four events without a shared customer login.
 

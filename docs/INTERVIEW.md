@@ -4,7 +4,7 @@
 
 1. Open [the hosted demo](https://afterhours-production-82b107bd.up.railway.app) and show the event filters, the sold-out listing, and the running checkout total.
 2. Book one ticket for Night Signal with a personal customer account. Open My bookings and show the booking reference and original total. Cancel and check that the seat is available again.
-3. Open the [Box office](https://afterhours-production-82b107bd.up.railway.app/#box-office) with the public reviewer account from the README. For a live demo of Add event, Edit, Add seats, and Delete, sign in to the [admin sandbox](https://admin-sandbox-production.up.railway.app/#box-office) with its public credentials in the README. Reset demo restores the sample listings.
+3. Open the [Box office](https://afterhours-production-82b107bd.up.railway.app/#box-office) with the public reviewer account from the README. For a live demo of Add event, Edit, Add seats, and Delete, sign in to the [admin sandbox](https://admin-sandbox-production.up.railway.app/#box-office) with the same demo administrator credentials used locally. Reset demo restores the sample listings.
 4. Open the booking tests and explain the cases below. Mention that Codex helped implement and test the system, and point to the saved chat records and the README AI disclosure.
 
 ## Two customers want the last seat

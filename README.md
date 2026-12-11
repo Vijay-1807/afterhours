@@ -6,16 +6,17 @@ Afterhours is a responsive event booking app for concerts, conferences, sports a
 
 ## Reviewer quick-start
 
-1. **Try all admin controls.** Open the [hosted admin sandbox](https://admin-sandbox-production.up.railway.app/#box-office), sign in with the sandbox administrator below, then use **Add event**, **Edit**, **Add seats** and **Delete**. **Reset demo** restores the sample events. Changes to listings and bookings are shared within this sandbox and are cleared on restart or reset.
-2. **Try booking and cancellation.** [Open the main live app](https://afterhours-production-82b107bd.up.railway.app) and create a customer account. Book **Night Signal**, then use **My bookings** to view or cancel the reservation.
-3. **Inspect live inventory.** Open the [main app’s Box office](https://afterhours-production-82b107bd.up.railway.app/#box-office) with the read-only reviewer account below.
+Use the same demo credentials on your local app after seeding and on the [hosted Railway sandbox](https://admin-sandbox-production.up.railway.app).
 
-| Hosted account | Email | Password |
-| --- | --- | --- |
-| Sandbox administrator | `sandbox-admin@afterhours.test` | `afterhours-sandbox-demo` |
-| Main app reviewer | `box-office-review@afterhours.test` | `afterhours-review-demo` |
+| Mode | Email | Password | What to try |
+| --- | --- | --- | --- |
+| Demo administrator | `admin@afterhours.test` | `afterhours-admin` | Open **Box office** to add, edit, restock or delete events. |
+| Demo customer | `demo@afterhours.test` | `afterhours-demo` | Book an event, open **My bookings**, and cancel it. |
+| Guest | None | None | Choose **Continue as guest** or browse and filter the lineup directly. |
 
-The sandbox runs on a separate Railway service with its own disposable SQLite database and signing key. The main app keeps customer reservations on its persistent volume.
+The sandbox sign-in screen can fill either demo login. **Reset demo** restores the sample listings and clears sandbox bookings. [Open the sandbox Box office](https://admin-sandbox-production.up.railway.app/#box-office) · [See the mobile sign-in screen](docs/screenshots/sandbox-login-mobile.png)
+
+The [main Railway app](https://afterhours-production-82b107bd.up.railway.app) uses personal customer accounts and a private administrator. Its public reviewer login, `box-office-review@afterhours.test` / `afterhours-review-demo`, opens Box office with read-only access. The main app stores bookings on its persistent volume. The sandbox runs on a separate service with a temporary database and its own signing key.
 
 ## Screenshots
 
@@ -46,12 +47,7 @@ npm start
 
 Open [http://127.0.0.1:3000](http://127.0.0.1:3000) for the frontend and API on one server. The seed command creates the database at `data/afterhours.sqlite` and adds four sample events with upcoming dates. Re-running the seed leaves existing listings and bookings in place.
 
-| Local demo role | Email | Password |
-| --- | --- | --- |
-| Customer | `demo@afterhours.test` | `afterhours-demo` |
-| Administrator | `admin@afterhours.test` | `afterhours-admin` |
-
-These accounts are fixtures for local assessment review. To see the full customer flow, book two tickets for **Night Signal**, open **My bookings**, then cancel the reservation. In **Box office**, add seats to **The Velvet Hour** and return to **Discover** to see it become bookable.
+Use the demo credentials in the [reviewer quick-start](#reviewer-quick-start). Book **Night Signal** as the demo customer, then open **My bookings** to cancel it. Sign in as the demo administrator to open **Box office** and try adding seats to **The Velvet Hour**.
 
 ### Development
 
@@ -72,7 +68,7 @@ At startup, Railway supplies `RAILWAY_VOLUME_MOUNT_PATH`, which triggers hosted 
 
 ### Hosted admin sandbox setup
 
-Deploy the same project to a second Railway service without a volume. Set `ADMIN_SANDBOX=1`, `HOST=0.0.0.0`, `NODE_ENV=production`, `RAILPACK_NODE_VERSION=22`, and a separate random `JWT_SECRET`. The application creates a private temporary SQLite database and seeds the public sandbox administrator. The reset endpoint is available only on this service and requires its administrator role.
+Deploy the same project to a second Railway service without a volume. Set `ADMIN_SANDBOX=1`, `HOST=0.0.0.0`, `NODE_ENV=production`, `RAILPACK_NODE_VERSION=22`, and a separate random `JWT_SECRET`. The application creates a private temporary SQLite database and seeds the same public demo administrator and customer used by the local setup. The reset endpoint is available only on this service and requires its administrator role.
 
 ## Architecture and business rules
 
