@@ -278,3 +278,47 @@ test('concurrent copies share a receipt, and key conflicts cannot mutate invento
   assert.notEqual(distinctUser.body.id, first.body.id);
   assert.equal(await availability(current.id), 1);
 });
+
+test('the sandbox admin can edit and reset sample listings without affecting the main application', async () => {
+  const mainEvent = await event({ name: 'Main Only', seats: 4 });
+  const demoDb = openDatabase('');
+  const resetSandbox = () => { demoDb.exec('DELETE FROM events'); };
+  const sandbox = createApp(demoDb, { secret, clock: () => now, resetSandbox });
+  await createAdmin(demoDb, { name: 'Sandbox Admin', email: 'sandbox@example.test', password: 'sandbox-test-admin' });
+  const listener = await new Promise<Server>((resolve, reject) => {
+    const running = sandbox.listen(0, '127.0.0.1', error => error ? reject(error) : resolve(running));
+  });
+
+  try {
+    const address = listener.address();
+    assert(address && typeof address !== 'string');
+    const demoOrigin = 'http://127.0.0.1:' + address.port + '/api';
+    const send = (method: string, path: string, token?: string, body?: unknown) =>
+      fetch(demoOrigin + path, {
+        method,
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    const login = await send('POST', '/auth/login', undefined, { email: 'sandbox@example.test', password: 'sandbox-test-admin' });
+    assert.equal(login.status, 200);
+    const { token } = await login.json() as ResponseBody;
+    assert.equal((await request('GET', '/admin/events', admin)).body.sandbox, false);
+    assert.equal((await (await send('GET', '/admin/events', token)).json() as ResponseBody).sandbox, true);
+    const created = await send('POST', '/events', token, fixture({ name: 'Sandbox Only', seats: 2 }));
+    assert.equal(created.status, 201);
+    const listing = await created.json() as ResponseBody;
+    assert.equal((await send('PUT', '/events/' + listing.id, token, { name: 'Edited Sandbox Listing' })).status, 200);
+    const restocked = await send('POST', '/events/' + listing.id + '/add-seats', token, { seats: 3 });
+    assert.equal((await restocked.json() as ResponseBody).seatsAvailable, 5);
+    assert.equal((await send('DELETE', '/events/' + listing.id, token)).status, 204);
+    assert.equal((await send('POST', '/admin/sandbox/reset')).status, 401);
+    assert.equal((await send('POST', '/admin/sandbox/reset', token)).status, 204);
+    assert.equal((await post('/admin/sandbox/reset', admin)).status, 404);
+    const main = (await request('GET', '/events', member)).body.events;
+    assert(main.some((row: ResponseBody) => row.id === mainEvent.id && row.seatsAvailable === 4));
+    assert(!main.some((row: ResponseBody) => row.id === listing.id));
+  } finally {
+    await new Promise<void>(resolve => listener.close(() => resolve()));
+    demoDb.close();
+  }
+});
