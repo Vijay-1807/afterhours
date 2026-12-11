@@ -8,6 +8,7 @@ Verified on December 11, 2026 using Node.js 22.19.0 and Chrome on Windows.
 | API coverage | `npm run coverage` | 96.06% lines, 82.78% branches, 92.31% functions |
 | Type check and production build | `npm run build` | Passed |
 | Browser end-to-end | `npm run test:e2e` | 5 passed, 0 failed |
+| Live Railway restart | Register, book, restart, retrieve booking, cancel | Passed on the persistent volume |
 | Local preview | `GET /` and `GET /api/catalog` | HTTP 200, four seeded events |
 
 ## API integration scenarios
@@ -39,3 +40,5 @@ Coverage includes the API router, catalog validation and search, SQLite transact
 Browser tests use a new seeded database and the built frontend served by Express. The screenshots in the README came from these browser runs.
 
 Hosted-mode smoke testing used a temporary mounted directory and confirmed the same booking and seat count after a service restart.
+
+On the [live Railway deployment](https://afterhours-production-82b107bd.up.railway.app), the recorded booking, ticket total, signed-in session and reduced seat count survived a confirmed restart. Cancelling the test booking restored the seat.

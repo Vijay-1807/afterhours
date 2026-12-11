@@ -1,5 +1,7 @@
 # Afterhours
 
+[Open the live demo](https://afterhours-production-82b107bd.up.railway.app) · [Read the test report](docs/test-report.md) · [Open the AI chat records](prompts/)
+
 Afterhours is a responsive event booking app for concerts, conferences, sports and theatre. Visitors can browse and filter the lineup. Signed-in customers can reserve tickets, view booking references and cancel before the event starts. The Box office gives administrators control over listings and ticket inventory.
 
 ![Desktop event discovery](docs/screenshots/discover-desktop.png)
@@ -41,7 +43,7 @@ Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Vite proxies `/api` to Expr
 
 Deploy one Railway service with a fresh volume mounted at `/data`. Railpack detects `npm run build` and `npm start`. Set the health check path to `/api/catalog` if you enable health checks in the dashboard. Set `DATABASE_PATH=/data/afterhours.sqlite`, `HOST=0.0.0.0`, `NODE_ENV=production` and `RAILPACK_NODE_VERSION=22`. Set a random `JWT_SECRET` of at least 32 characters and supply `ADMIN_EMAIL` and a private `ADMIN_PASSWORD` of at least 12 characters in the service variables.
 
-At startup, Railway supplies `RAILWAY_VOLUME_MOUNT_PATH`, which triggers hosted seeding. The hosted seed checks that the database file is inside the mounted volume. It adds the sample events and the configured admin. Public reviewers can register their own customer accounts. Subsequent starts reuse the same data. [Railway volume documentation](https://docs.railway.com/volumes)
+At startup, Railway supplies `RAILWAY_VOLUME_MOUNT_PATH`, which triggers hosted seeding. The hosted seed checks that the database file is inside the mounted volume. It adds the sample events and the configured admin. Public reviewers can register their own customer accounts. Subsequent starts reuse the same data. I verified this by booking through the public API, restarting the service in Railway, and checking that the booking, its price, the session and the seat count persisted. [Railway volume documentation](https://docs.railway.com/volumes)
 
 ## Architecture and business rules
 

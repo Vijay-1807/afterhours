@@ -1,5 +1,5 @@
 # Assessment conversation
 
-[Open the original Codex chat records](openai-codex.jsonl). Read the file from top to bottom. Each JSONL line is a saved user or assistant message from the same assessment chat, including the initial build request, design revision, submission checks and deployment request.
+[Open the original Codex chat records](openai-codex.jsonl). Read the file from top to bottom. Each JSONL line is a saved user or assistant message from the same assessment chat, including the initial build request, design revision, submission checks, Railway deployment, and the application-form request.
 
 The records remain in Codex’s native JSONL format. Redactions cover credentials, identifying details, local paths and tracking parameters. ImageGen and Firecrawl were used within this chat.
