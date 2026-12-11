@@ -23,11 +23,12 @@ let count = 0;
 
 type ResponseBody = Record<string, any>;
 
-async function request(method: string, path: string, token?: string, body?: unknown) {
+async function request(method: string, path: string, token?: string, body?: unknown, key?: string) {
   const response = await fetch(origin + '/api' + path, {
     method,
     headers: {
       ...(token ? { Authorization: 'Bearer ' + token } : {}),
+      ...(key === undefined ? {} : { 'Idempotency-Key': key }),
       ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -35,7 +36,7 @@ async function request(method: string, path: string, token?: string, body?: unkn
   return { status: response.status, body: response.status === 204 ? {} : await response.json() as ResponseBody };
 }
 
-const post = (path: string, token?: string, body?: unknown) => request('POST', path, token, body);
+const post = (path: string, token?: string, body?: unknown, key?: string) => request('POST', path, token, body, key);
 
 function fixture(overrides = {}) {
   return { code: 'EV-' + ++count, name: 'Night Signal', venue: 'Warehouse 09', category: 'concert',
@@ -229,4 +230,51 @@ test('a public reviewer can read Box office but cannot change inventory or acces
   assert.equal((await request('GET', '/bookings/me', token)).status, 403);
   assert.equal((await post('/bookings/other/cancel', token)).status, 403);
   assert.equal(await availability(current.id), 4);
+});
+
+
+test('checkout replays the original receipt after a lost response, even after the last seat sells', async () => {
+  const current = await event({ seats: 1 });
+  const path = '/events/' + current.id + '/book';
+  const input = { tickets: 1, expectedPriceMinor: current.priceMinor };
+
+  // The caller loses the response after the first request has committed.
+  assert.equal((await post(path, member, input, 'lost-response-1')).status, 201);
+  const mine = (await request('GET', '/bookings/me', member)).body.bookings;
+  const original = mine.find((booking: ResponseBody) => booking.event.id === current.id);
+  assert.equal(await availability(current.id), 0);
+  await request('PUT', '/events/' + current.id, admin, { priceMinor: current.priceMinor + 100 });
+
+  const retry = await post(path, member, input, 'lost-response-1');
+  assert.equal(retry.status, 201);
+  assert.equal(retry.body.id, original.id);
+  assert.equal(retry.body.bookedAt, original.bookedAt);
+  assert.equal(retry.body.totalMinor, original.totalMinor);
+  assert.equal(await availability(current.id), 0);
+  const after = (await request('GET', '/bookings/me', member)).body.bookings;
+  assert.equal(after.filter((booking: ResponseBody) => booking.event.id === current.id).length, 1);
+});
+
+test('concurrent copies share a receipt, and key conflicts cannot mutate inventory', async () => {
+  const current = await event({ seats: 3 });
+  const second = await event();
+  const path = '/events/' + current.id + '/book';
+  const key = 'duplicate-checkout';
+  const payload = { tickets: 1, expectedPriceMinor: current.priceMinor };
+
+  assert.equal((await post(path, member, payload, 'bad key')).status, 400);
+  const [first, retry] = await Promise.all([post(path, member, payload, key), post(path, member, payload, key)]);
+  assert.equal(first.status, 201);
+  assert.equal(retry.status, 201);
+  assert.deepEqual(retry.body, first.body);
+  assert.equal((await post(path, member, { ...payload, tickets: 2 }, key)).status, 409);
+  assert.equal((await post(path, member, { tickets: 1 }, key)).status, 409);
+  assert.equal((await post('/events/' + second.id + '/book', member, payload, key)).status, 409);
+  assert.equal(await availability(current.id), 2);
+  assert.equal(await availability(second.id), 4);
+
+  const distinctUser = await post(path, other, payload, key);
+  assert.equal(distinctUser.status, 201);
+  assert.notEqual(distinctUser.body.id, first.body.id);
+  assert.equal(await availability(current.id), 1);
 });
