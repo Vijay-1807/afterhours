@@ -39,9 +39,9 @@ Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Vite proxies `/api` to Expr
 
 ## Hosted demo setup
 
-The Railway service uses the repository’s `railway.json` for the build, startup and health check. Use a single service with a fresh volume mounted at `/data`. Set `DATABASE_PATH=/data/afterhours.sqlite`, `HOST=0.0.0.0`, `NODE_ENV=production` and `RAILPACK_NODE_VERSION=22`. Set a random `JWT_SECRET` of at least 32 characters and supply `ADMIN_EMAIL` and a private `ADMIN_PASSWORD` of at least 12 characters in the service variables.
+Deploy one Railway service with a fresh volume mounted at `/data`. Railpack detects `npm run build` and `npm start`. Set the health check path to `/api/catalog` if you enable health checks in the dashboard. Set `DATABASE_PATH=/data/afterhours.sqlite`, `HOST=0.0.0.0`, `NODE_ENV=production` and `RAILPACK_NODE_VERSION=22`. Set a random `JWT_SECRET` of at least 32 characters and supply `ADMIN_EMAIL` and a private `ADMIN_PASSWORD` of at least 12 characters in the service variables.
 
-The hosted seed checks that the database file is inside the mounted volume. It adds the sample events and the configured admin. Public reviewers can register their own customer accounts. Subsequent starts reuse the same data. [Railway volume documentation](https://docs.railway.com/volumes)
+At startup, Railway supplies `RAILWAY_VOLUME_MOUNT_PATH`, which triggers hosted seeding. The hosted seed checks that the database file is inside the mounted volume. It adds the sample events and the configured admin. Public reviewers can register their own customer accounts. Subsequent starts reuse the same data. [Railway volume documentation](https://docs.railway.com/volumes)
 
 ## Architecture and business rules
 

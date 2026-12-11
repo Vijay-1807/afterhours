@@ -3,11 +3,14 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createApp } from './app.ts';
 import { workspaceDatabase } from './config.ts';
+import { seedDatabase } from './seed-data.ts';
 
 const secret = process.env.JWT_SECRET?.trim();
 if ((process.env.NODE_ENV === 'production' && !secret) || (secret && secret.length < 32)) {
   throw new Error('Set JWT_SECRET to at least 32 characters.');
 }
+if (process.env.RAILWAY_VOLUME_MOUNT_PATH) await seedDatabase(true);
+
 const dist = resolve('dist');
 const db = workspaceDatabase();
 const app = createApp(db, {
