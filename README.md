@@ -1,0 +1,91 @@
+# Afterhours
+
+Afterhours is a responsive event booking app for concerts, conferences, sports and theatre. Visitors can browse and filter the lineup. Signed-in customers can reserve tickets, view booking references and cancel before the event starts. The Box office gives administrators control over listings and ticket inventory.
+
+![Desktop event discovery](docs/screenshots/discover-desktop.png)
+
+[Mobile discovery](docs/screenshots/discover-mobile.png) · [Ticket checkout](docs/screenshots/ticket-checkout.png) · [My bookings](docs/screenshots/my-bookings.png) · [Box office](docs/screenshots/box-office.png)
+
+## Run locally
+
+Prerequisite: Node.js 22.18 or later with npm. Node includes the SQLite driver. The project also runs on Node.js 24 LTS.
+
+```sh
+npm ci
+npm run seed
+npm run build
+npm start
+```
+
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000) for the frontend and API on one server. The seed command creates the database at `data/afterhours.sqlite` and adds four sample events with upcoming dates. Re-running the seed leaves existing listings and bookings in place.
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Customer | `demo@afterhours.test` | `afterhours-demo` |
+| Administrator | `admin@afterhours.test` | `afterhours-admin` |
+
+These accounts are fixtures for local assessment review. To see the full customer flow, book two tickets for **Night Signal**, open **My bookings**, then cancel the reservation. In **Box office**, add seats to **The Velvet Hour** and return to **Discover** to see it become bookable.
+
+### Development
+
+Run these commands in separate terminals after `npm ci` and `npm run seed`.
+
+```sh
+npm run dev:api
+npm run dev
+```
+
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Vite proxies `/api` to Express at port 3000. To override local configuration, copy `.env.example` to `.env`. A stable `JWT_SECRET` of at least 32 characters keeps sessions valid across local server restarts. The server uses an ephemeral signing key by default. With `NODE_ENV=production`, a configured key is required and demo seeding is disabled.
+
+## Architecture and business rules
+
+- **React, TypeScript and Tailwind** power the discovery, booking and admin screens. Events display in IST and prices in INR. The interface includes a sold-out state, explicit cancellation confirmation and keyboard focus restoration for dialogs.
+- **Express and SQLite** own validation, event-code uniqueness, role checks and booking state. The database stores prices as integer paise, timestamps in UTC and password hashes derived with scrypt. An eight-hour JWT identifies the signed-in user, and the server checks the current role in the database.
+- **Booking and cancellation transactions** acquire SQLite’s write lock before reading inventory or status. A successful booking updates availability and records the original total in the same transaction. A cancelled booking stays in history and returns inventory exactly once. The web checkout also supplies its displayed unit price, so a price change requires a new confirmation.
+- **Event deletion** removes the listing from discovery and retains the event row for existing reservations. Owners can still cancel those reservations before the event starts. Older events are omitted from discovery and remain visible to administrators.
+- **Review scope** covers reservations. The demo does not charge a payment method or send tickets by email.
+
+## API overview
+
+All paths start with `/api`. Protected routes take `Authorization: Bearer <token>`. Errors return `{ "error": "…" }`.
+
+| Method and path | Access | Purpose |
+| --- | --- | --- |
+| `POST /auth/register` | Public | Create a customer and return `{user, token}` |
+| `POST /auth/login` | Public | Return the user and session token |
+| `GET /catalog` | Public | Preview and filter upcoming public listings |
+| `GET /events` | Signed in | List upcoming events |
+| `GET /events/search` | Signed in | Search upcoming events using the query below |
+| `POST /events` | Admin | Create an event |
+| `PUT /events/:id` | Admin | Update event fields |
+| `DELETE /events/:id` | Admin | Remove a listing |
+| `POST /events/:id/book` | Signed in | Book with `{ "tickets": 2 }` |
+| `POST /events/:id/add-seats` | Admin | Restock with `{ "seats": 50 }` |
+| `GET /bookings/me` | Signed in | List the current user’s bookings |
+| `POST /bookings/:id/cancel` | Booking owner | Cancel a confirmed reservation before start time |
+| `GET /admin/events` | Admin | List active listings, including started events |
+
+Event creation accepts `code`, `name`, `venue`, `category`, `startsAt`, `priceMinor` and `seats`. The supported categories are `concert`, `conference`, `sports` and `theatre`. Send an ISO 8601 timestamp with an explicit timezone for `startsAt`. The response reports `seatsAvailable`.
+
+The search and catalog routes accept `q` (name or venue), `name`, `venue`, `category`, `dateFrom`, `dateTo`, `minPrice` and `maxPrice`. Price bounds use rupees and are inclusive. Date-only bounds represent whole UTC days. The browser sends explicit IST offsets for dates selected in the filters.
+
+## Tests and development history
+
+```sh
+npm test
+npm run coverage
+npx playwright install chromium
+npm run test:e2e
+```
+
+The API suite uses temporary on-disk databases and real HTTP requests. The Playwright suite runs against the built app and a fresh seeded database. Set `PLAYWRIGHT_CHANNEL=chrome` in your shell to use an installed Chrome browser. Set `UPDATE_SCREENSHOTS=1` to regenerate the review screenshots during browser tests.
+
+See the [test report](docs/test-report.md) for results and coverage. The Git history begins with the failing HTTP contract, then records the implementation that made it pass and the extraction of event validation and search. A later red-green pair covers stale checkout prices and capacity preservation.
+
+## My AI Usage
+
+I used OpenAI Codex in this project to turn the assessment into test cases, build the TypeScript API and SQLite schema, implement the React interface, and run browser and API verification. I used OpenAI ImageGen within Codex to create the four fictional event photographs. Codex did substantial implementation work, including writing the test and application code and preparing this documentation. The AI-assisted commits include a co-author trailer.
+
+The workflow that helped most was using executable tests as feedback. The browser tests caught a keyboard-focus bug after dismissing a dialog, and the API tests exposed two booking edge cases before the corresponding fixes. Those checks made it possible to verify outcomes that screenshots alone could not show, especially whether inventory is decremented once and restored once.
+
+The original user-facing Codex chat records for this implementation are in [prompts/](prompts/). Personal information and local paths are redacted.
