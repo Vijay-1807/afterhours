@@ -4,7 +4,7 @@ Afterhours is a responsive event booking app for concerts, conferences, sports a
 
 ![Desktop event discovery](docs/screenshots/discover-desktop.png)
 
-[Mobile discovery](docs/screenshots/discover-mobile.png) · [Ticket checkout](docs/screenshots/ticket-checkout.png) · [My bookings](docs/screenshots/my-bookings.png) · [Box office](docs/screenshots/box-office.png)
+[Visual design](docs/DESIGN.md) · [Mobile discovery](docs/screenshots/discover-mobile.png) · [Ticket checkout](docs/screenshots/ticket-checkout.png) · [My bookings](docs/screenshots/my-bookings.png) · [Box office](docs/screenshots/box-office.png)
 
 ## Run locally
 
@@ -84,7 +84,7 @@ See the [test report](docs/test-report.md) for results and coverage. The Git his
 
 ## My AI Usage
 
-I used OpenAI Codex in this project to turn the assessment into test cases, build the TypeScript API and SQLite schema, implement the React interface, and run browser and API verification. I used OpenAI ImageGen within Codex to create the four fictional event photographs. Codex did substantial implementation work, including writing the test and application code and preparing this documentation. The AI-assisted commits include a co-author trailer.
+I used OpenAI Codex in this project to turn the assessment into test cases, build the TypeScript API and SQLite schema, implement the React interface, and run browser and API verification. I used OpenAI ImageGen within Codex to create the four fictional event photographs. Codex did substantial implementation work, including writing the test and application code and preparing this documentation. For the interface revision, I used Firecrawl to review the supplied glass references and Playwright to check the new layout and reduced-motion behavior. The AI-assisted commits include a co-author trailer.
 
 The workflow that helped most was using executable tests as feedback. The browser tests caught a keyboard-focus bug after dismissing a dialog, and the API tests exposed two booking edge cases before the corresponding fixes. Those checks made it possible to verify outcomes that screenshots alone could not show, especially whether inventory is decremented once and restored once.
 

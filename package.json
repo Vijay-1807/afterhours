@@ -17,9 +17,8 @@
     "test:e2e": "npm run build && playwright test"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "5.3.1",
     "@fontsource-variable/dm-sans": "5.3.1",
-    "@fontsource/instrument-serif": "5.3.1",
+    "@fontsource/archivo-narrow": "5.3.1",
     "express": "^5.1.0",
     "jsonwebtoken": "^9.0.2",
     "lucide-react": "^0.468.0",

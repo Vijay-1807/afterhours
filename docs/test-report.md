@@ -7,7 +7,7 @@ Verified on December 11, 2026 using Node.js 22.19.0 and Chrome on Windows.
 | API integration | `npm test` | 11 passed, 0 failed |
 | API coverage | `npm run coverage` | 95.57% lines, 82.24% branches, 92.31% functions |
 | Type check and production build | `npm run build` | Passed |
-| Browser end-to-end | `npm run test:e2e` | 4 passed, 0 failed |
+| Browser end-to-end | `npm run test:e2e` | 5 passed, 0 failed |
 | Local preview | `GET /` and `GET /api/catalog` | HTTP 200, four seeded events |
 
 ## API integration scenarios
@@ -32,5 +32,6 @@ Coverage includes the API router, catalog validation and search, SQLite transact
 2. Account registration, two-ticket checkout, booking confirmation, owner cancellation, and sign-out.
 3. Admin sign-in, event creation, edit, restocking, and deletion.
 4. Mobile viewport at 390 × 844 pixels. Discovery and filters fit horizontally, Escape closes the dialog, and keyboard focus returns to the filter button.
+5. Favicon and lens assets, glass and high-contrast settings, reduced motion, and overflow checks at 320, 680, 768 and 1024 pixels.
 
 Browser tests use a new seeded database and the built frontend served by Express. The screenshots in the README came from these browser runs.

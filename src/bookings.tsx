@@ -6,7 +6,6 @@ export function Bookings({ bookings, loading, error, cancel, retry }: {
   bookings: Booking[]; loading: boolean; error: string; cancel: (booking: Booking) => void; retry: () => void;
 }) {
   return <section className="subpage">
-    <p className="eyebrow section-label"><span /> YOUR TICKETS</p>
     <h1>My bookings<span>.</span></h1>
     <p className="subpage-description">See your reservations and manage upcoming tickets.</p>
     {error ? <div className="stack"><Problem message={error} /><button className="button button-outline self-start" onClick={retry}>Try again</button></div>

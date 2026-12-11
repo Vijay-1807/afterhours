@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { ArrowUpRight, CalendarDays, MapPin, Sparkles, Ticket, X } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, MapPin, Ticket, X } from 'lucide-react';
 import { categories, day, eventImage, eventTime, month, money, type Event } from './model';
 
 export function Wordmark() {
-  return <span className="wordmark"><span className="brand-icon"><Sparkles size={17} strokeWidth={2.5} /></span>afterhours<span className="brand-dot">.</span></span>;
+  return <span className="wordmark"><img className="brand-icon" src="/afterhours-icon.png" alt="" width="29" height="29" />Afterhours</span>;
 }
 
 export function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
@@ -47,26 +47,21 @@ export function EventCard({ event, onBook }: { event: Event; onBook: () => void 
   const started = +date <= Date.now();
   const soldOut = event.seatsAvailable <= 0;
   return <article className="event-card">
-    <div className="event-photo">
-      <img src={eventImage(event.category)} alt="" width="768" height="512" />
-      <time className="date-stamp" dateTime={event.startsAt}><strong>{day.format(date)}</strong><span>{month.format(date)}</span></time>
-      {soldOut && <span className="photo-tag">Sold out</span>}
-    </div>
+    <time className="date-stamp" dateTime={event.startsAt}><strong>{day.format(date)}</strong><span>{month.format(date)}</span></time>
+    <div className="event-photo"><img src={eventImage(event.category)} alt="" width="768" height="512" loading="lazy" /></div>
     <div className="event-info">
-      <span className={'category-tag category-' + event.category}>{categories[event.category].single}</span>
+      <span className="category-tag">{categories[event.category].single}</span>
       <h3>{event.name}</h3>
       <EventMeta event={event} />
-      <div className="event-bottom">
-        <div className="flex flex-col">
-          <span className="from">Per ticket</span>
-          <strong>{event.priceMinor ? money(event.priceMinor) : 'Free'}</strong>
-        </div>
-        <button type="button" className="button button-dark button-small" onClick={onBook} disabled={soldOut || started}
-          aria-label={started ? 'Event started' : soldOut ? 'Sold out' : 'Book ' + event.name}>
-          {started ? 'Started' : soldOut ? 'Sold out' : <>Book <ArrowUpRight size={15} aria-hidden="true" /></>}
-        </button>
-      </div>
     </div>
+    <div className="event-price">
+      <strong>{event.priceMinor ? money(event.priceMinor) : 'Free'}</strong>
+      {event.priceMinor > 0 && <span className="from">per ticket</span>}
+    </div>
+    <button type="button" className="button button-dark button-small event-book" onClick={onBook} disabled={soldOut || started}
+      aria-label={started ? 'Event started' : soldOut ? 'Sold out' : 'Book ' + event.name}>
+      {started ? 'Started' : soldOut ? 'Sold out' : <>Book <ArrowUpRight size={15} aria-hidden="true" /></>}
+    </button>
   </article>;
 }
 

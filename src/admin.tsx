@@ -10,7 +10,6 @@ export function Admin({ events, loading, error, manage, retry }: {
   events: Event[]; loading: boolean; error: string; manage: (action: ManageAction) => void; retry: () => void;
 }) {
   return <section className="subpage">
-    <p className="eyebrow section-label"><span /> EVENT MANAGEMENT</p>
     <div className="admin-head"><div><h1>Box office<span>.</span></h1>
       <p className="subpage-description">Manage your listings and ticket inventory.</p></div>
       <button className="button button-dark" onClick={() => manage({ kind: 'create' })}><Plus size={17} /> Add event</button>

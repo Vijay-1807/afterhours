@@ -1,23 +1,38 @@
-import { ArrowDown, ArrowUpRight, CalendarDays, Grid2X2, MapPin, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowUpRight, Search, SlidersHorizontal, X } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
-import { advancedKeys, categories, emptyFilters, eventImage, eventTime, type Category, type Event, type Filters } from './model';
-import { Empty, EventCard, Problem } from './components';
+import { advancedKeys, categories, day, emptyFilters, eventImage, month, type Category, type Event, type Filters } from './model';
+import { Empty, EventCard, EventMeta, Problem } from './components';
 
-export function Hero({ event, book }: { event?: Event; book: (event: Event) => void }) {
+function Hero({ event, book }: { event?: Event; book: (event: Event) => void }) {
+  const soldOut = event && event.seatsAvailable <= 0;
+  const started = event && Date.parse(event.startsAt) <= Date.now();
+  const date = event && new Date(event.startsAt);
+
   return <section className="hero" aria-labelledby="hero-title">
-    <img className="hero-photo" src={eventImage(event?.category ?? 'concert')} alt="" fetchPriority="high" />
-    <div className="hero-copy">
-      <p className="eyebrow hero-eyebrow"><span className="live-dot" /> THE LIVE EVENT GUIDE</p>
-      <h1 id="hero-title">Go out.<br /><em>Feel more.</em></h1>
-      <p className="hero-description">Concerts, big ideas, match nights and curtain calls. Find what’s on and get your tickets.</p>
-      <a href="#lineup" className="button button-accent">Explore events <ArrowDown size={17} aria-hidden="true" /></a>
+    <div className="hero-art">
+      <img className="hero-photo" src={eventImage(event?.category ?? 'concert')} alt="" fetchPriority="high" />
+      {event && date && <>
+        <svg className="filter-defs" aria-hidden="true" width="0" height="0">
+          <defs><filter id="glass-refraction" colorInterpolationFilters="sRGB">
+            <feImage href="/glass-map.png" width="100%" height="100%" result="lens" />
+            <feDisplacementMap in="SourceGraphic" in2="lens" scale="24" xChannelSelector="R" yChannelSelector="G" />
+          </filter></defs>
+        </svg>
+        <div className="hero-date glass-lens" aria-hidden="true">
+          <strong>{day.format(date)}</strong><span>{month.format(date)}</span>
+        </div>
+      </>}
     </div>
-    {event && <button type="button" className="hero-feature" onClick={() => book(event)} disabled={!event.seatsAvailable || Date.parse(event.startsAt) <= Date.now()}>
-      <span className="feature-content"><span className="eyebrow feature-label">FEATURED EVENT</span><strong>{event.name}</strong>
-        <span className="feature-detail"><CalendarDays size={14} aria-hidden="true" /> {eventTime(event.startsAt)} IST</span>
-        <span className="feature-detail"><MapPin size={14} aria-hidden="true" /> {event.venue}</span></span>
-      <span className="feature-icon"><ArrowUpRight size={20} aria-hidden="true" /></span>
-    </button>}
+    <div className="hero-copy">
+      <p className="eyebrow hero-eyebrow">{event ? 'Featured ' + categories[event.category].single.toLowerCase() : 'Event discovery'}</p>
+      <h1 id="hero-title">{event?.name ?? 'Upcoming events'}</h1>
+      {event && <>
+        <EventMeta event={event} />
+        <button type="button" className="button button-accent" onClick={() => book(event)} disabled={soldOut || started}>
+          {started ? 'Event started' : soldOut ? 'Sold out' : <>Book tickets <ArrowUpRight size={18} aria-hidden="true" /></>}
+        </button>
+      </>}
+    </div>
   </section>;
 }
 
@@ -33,10 +48,7 @@ export function Discover({ events, featured, filters, setFilters, loading, error
     <Hero event={featured} book={book} />
     <section className="lineup" id="lineup" aria-labelledby="lineup-title">
       <div className="lineup-head">
-        <div>
-          <p className="eyebrow section-label"><span /> FIND YOUR NEXT EVENT</p>
-          <h2 id="lineup-title">The lineup<span>.</span></h2>
-        </div>
+        <h2 id="lineup-title">Upcoming events</h2>
         <div className="search-tools">
           <div className="search-box">
             <Search size={19} aria-hidden="true" />
@@ -51,9 +63,9 @@ export function Discover({ events, featured, filters, setFilters, loading, error
       </div>
       <div className="lineup-tools">
         <div className="category-picker" aria-label="Event categories">
-          <button type="button" aria-pressed={!filters.category} onClick={() => setFilters(previous => ({ ...previous, category: '' }))}><Grid2X2 size={15} /> All events</button>
-          {Object.entries(categories).map(([key, { label, icon: Icon }]) => <button key={key} type="button"
-            aria-pressed={filters.category === key} onClick={() => setFilters(previous => ({ ...previous, category: key as Category }))}><Icon size={16} /> {label}</button>)}
+          <button type="button" aria-pressed={!filters.category} onClick={() => setFilters(previous => ({ ...previous, category: '' }))}>All events</button>
+          {Object.entries(categories).map(([key, { label }]) => <button key={key} type="button"
+            aria-pressed={filters.category === key} onClick={() => setFilters(previous => ({ ...previous, category: key as Category }))}>{label}</button>)}
         </div>
         <span className="results-count" aria-live="polite">{loading ? 'Loading events…' : error ? '' : events.length + (events.length === 1 ? ' event' : ' events')}</span>
       </div>

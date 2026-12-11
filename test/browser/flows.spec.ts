@@ -106,3 +106,29 @@ test('mobile discovery and dialogs fit the viewport and support keyboard dismiss
     await capture(page, 'discover-mobile');
   }
 });
+
+test('favicon, refraction and reduced-motion settings render at narrow and tablet widths', async ({ page, request }) => {
+  await page.goto('/');
+  await expect(page).toHaveTitle('Afterhours - Upcoming events');
+  const icon = page.locator('link[rel="icon"]');
+  const href = await icon.getAttribute('href');
+  const asset = await request.get(href!);
+  expect(asset.ok()).toBe(true);
+  expect(asset.headers()['content-type']).toContain('image/png');
+  expect((await request.get('/favicon.ico')).ok()).toBe(true);
+  expect((await request.get('/glass-map.png')).ok()).toBe(true);
+  await expect(page.locator('.glass-lens')).toBeVisible();
+  const glass = page.locator('.glass-lens');
+  await expect(glass).not.toHaveCSS('backdrop-filter', 'none');
+
+  for (const width of [320, 680, 768, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.locator('html').evaluate(element => element.scrollWidth)).toBe(width);
+    await expect(page.getByRole('button', { name: 'Book Night Signal', exact: true })).toBeVisible();
+  }
+
+  await page.emulateMedia({ contrast: 'more', reducedMotion: 'reduce' });
+  await expect(glass).toHaveCSS('backdrop-filter', 'none');
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCSS('animation-name', 'none');
+});
