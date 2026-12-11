@@ -80,7 +80,14 @@ npm run test:e2e
 
 The API suite uses temporary on-disk databases and real HTTP requests. The Playwright suite runs against the built app and a fresh seeded database. Set `PLAYWRIGHT_CHANNEL=chrome` in your shell to use an installed Chrome browser. Set `UPDATE_SCREENSHOTS=1` to regenerate the review screenshots during browser tests.
 
-See the [test report](docs/test-report.md) for results and coverage. The Git history begins with the failing HTTP contract, then records the implementation that made it pass and the extraction of event validation and search. A later red-green pair covers stale checkout prices and capacity preservation.
+See the [test report](docs/test-report.md) for results and coverage. The Git history begins with the failing HTTP contract, then records the implementation that made it pass and the extraction of event validation and search. A later red-green pair covers stale checkout prices and capacity preservation. The first commit is dated December 11, 2026, after the assessment arrived.
+
+| Phase | Commit subject | What to verify |
+| --- | --- | --- |
+| Red | `test: specify the ticket booking API (red)` | The HTTP contract fails before the API module exists. |
+| Green | `feat: implement the booking API against SQLite (green)` | The HTTP scenarios pass with authentication and database transactions. |
+| Refactor | `refactor: move event validation and search out of the API router` | Validation and catalog queries move into a separate module while the tests stay green. |
+| Second red-green cycle | `test: expose stale checkout and inventory overflow (red)`, then `fix: preserve confirmed inventory and reject stale prices (green)` | Stale prices leave inventory untouched and admin inventory changes preserve space for cancellations. |
 
 ## My AI Usage
 
