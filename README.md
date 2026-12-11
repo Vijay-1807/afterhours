@@ -1,6 +1,6 @@
 # Afterhours
 
-[Open the live demo](https://afterhours-production-82b107bd.up.railway.app) · [Read the test report](docs/test-report.md) · [Open the AI chat records](prompts/)
+[Open the live demo](https://afterhours-production-82b107bd.up.railway.app) · [Read the test report](docs/test-report.md) · [Interview walkthrough](docs/INTERVIEW.md) · [Open the AI chat records](prompts/)
 
 Afterhours is a responsive event booking app for concerts, conferences, sports and theatre. Visitors can browse and filter the lineup. Signed-in customers can reserve tickets, view booking references and cancel before the event starts. The Box office gives administrators control over listings and ticket inventory.
 
@@ -72,7 +72,7 @@ At startup, Railway supplies `RAILWAY_VOLUME_MOUNT_PATH`, which triggers hosted 
 
 - **React, TypeScript and Tailwind** power the discovery, booking and admin screens. Events display in IST and prices in INR. The interface includes a sold-out state, explicit cancellation confirmation and keyboard focus restoration for dialogs.
 - **Express and SQLite** own validation, event-code uniqueness, role checks and booking state. The database stores prices as integer paise, timestamps in UTC and password hashes derived with scrypt. An eight-hour JWT identifies the signed-in user, and the server checks the current role in the database.
-- **Booking and cancellation transactions** acquire SQLite’s write lock before reading inventory or status. A successful booking updates availability and records the original total in the same transaction. A cancelled booking stays in history and returns inventory exactly once. The web checkout also supplies its displayed unit price, so a price change requires a new confirmation.
+- **Booking and cancellation transactions** acquire SQLite’s write lock before reading inventory or status. A successful booking updates availability and records the original total in the same transaction. A cancelled booking stays in history and returns inventory exactly once. The web checkout sends its displayed unit price and saves a request key. A retry with the same inputs returns the original confirmation, even if the event sold out or the listed price changed. A fresh request at a stale price requires a new confirmation.
 - **Event deletion** removes the listing from discovery and retains the event row for existing reservations. Owners can still cancel those reservations before the event starts. Older events are omitted from discovery and remain visible to administrators.
 - **Review scope** covers reservations. The demo does not charge a payment method or send tickets by email.
 
@@ -90,13 +90,15 @@ All paths start with `/api`. Protected routes take `Authorization: Bearer <token
 | `POST /events` | Admin | Create an event |
 | `PUT /events/:id` | Admin | Update event fields |
 | `DELETE /events/:id` | Admin | Remove a listing |
-| `POST /events/:id/book` | Signed in | Book with `{ "tickets": 2 }` |
+| `POST /events/:id/book` | Signed in | Book with `{ "tickets": 2 }`. Send an `Idempotency-Key` header for retry safety. |
 | `POST /events/:id/add-seats` | Admin | Restock with `{ "seats": 50 }` |
 | `GET /bookings/me` | Signed in | List the current user’s bookings |
 | `POST /bookings/:id/cancel` | Booking owner | Cancel a confirmed reservation before start time |
 | `GET /admin/events` | Admin or reviewer | List active listings, including started events |
 
 Event creation accepts `code`, `name`, `venue`, `category`, `startsAt`, `priceMinor` and `seats`. The supported categories are `concert`, `conference`, `sports` and `theatre`. Send an ISO 8601 timestamp with an explicit timezone for `startsAt`. The response reports `seatsAvailable`.
+
+For checkout retries, reuse the same `Idempotency-Key` and request body. Keys are scoped to the signed-in account. The API retains a successful receipt, and a replay returns its original HTTP 201 response. Reusing a key for another event, quantity or quoted price returns HTTP 409. Booking history shows the current status if the original reservation was later cancelled.
 
 The search and catalog routes accept `q` (name or venue), `name`, `venue`, `category`, `dateFrom`, `dateTo`, `minPrice` and `maxPrice`. Price bounds use rupees and are inclusive. Date-only bounds represent whole UTC days. The browser sends explicit IST offsets for dates selected in the filters.
 
@@ -107,11 +109,13 @@ npm test
 npm run coverage
 npx playwright install chromium
 npm run test:e2e
+npx playwright install firefox webkit
+npm run test:e2e:cross-browser
 ```
 
-The API suite uses temporary on-disk databases and real HTTP requests. The Playwright suite runs against the built app and a fresh seeded database. Set `PLAYWRIGHT_CHANNEL=chrome` in your shell to use an installed Chrome browser. Set `UPDATE_SCREENSHOTS=1` to regenerate the review screenshots during browser tests.
+The API suite uses temporary on-disk databases and real HTTP requests. Playwright runs against the built app and a fresh seeded database. Chromium runs the full browser suite. Firefox and WebKit each run the booking, interrupted-checkout retry and mobile reviewer flows. Set `PLAYWRIGHT_CHANNEL=chrome` in your shell to use an installed Chrome browser. Set `UPDATE_SCREENSHOTS=1` to regenerate the review screenshots during browser tests.
 
-See the [test report](docs/test-report.md) for results and coverage. The Git history begins with the failing HTTP contract, then records the implementation that made it pass and the extraction of event validation and search. A later red-green pair covers stale checkout prices and capacity preservation. The first commit is dated December 11, 2026, after the assessment arrived.
+See the [test report](docs/test-report.md) for results and coverage. The Git history begins with the failing HTTP contract, then records the implementation that made it pass and the extraction of event validation and search. Later test-first cycles cover stale checkout prices, reviewer permissions, and checkout replays. The first commit is dated December 11, 2026, after the assessment arrived.
 
 | Phase | Commit subject | What to verify |
 | --- | --- | --- |

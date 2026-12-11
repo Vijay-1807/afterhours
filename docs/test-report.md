@@ -1,14 +1,16 @@
 # Test report
 
-Verified on December 11, 2026 using Node.js 22.19.0 and Chrome on Windows.
+Verified on December 11, 2026 using Node.js 22.19.0 and Playwright on Windows.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| API integration | `npm test` | 14 passed, 0 failed |
-| API coverage | `npm run coverage` | 96.52% lines, 82.50% branches, 94.55% functions |
+| API integration | `npm test` | 16 passed, 0 failed |
+| API coverage | `npm run coverage` | 96.77% lines, 83.33% branches, 94.55% functions |
 | Type check and production build | `npm run build` | Passed |
-| Browser end-to-end | `npm run test:e2e` | 6 passed, 0 failed |
+| Chromium end-to-end | `npm run test:e2e` | 7 passed, 0 failed |
+| Firefox and WebKit core flows | `npm run test:e2e:cross-browser` | 3 passed per engine, 0 failed |
 | Live Railway restart | Register, book, restart, retrieve booking, cancel | Passed on the persistent volume |
+| Railway retry after restart | Submit checkout, restart, replay the same key, cancel | Original receipt returned, one seat consumed, seat restored on cancellation |
 | Live reviewer access | Open Box office at 390 px and check API permissions | Passed · inventory visible, booking and seat changes denied |
 | Local preview | `GET /` and `GET /api/catalog` | HTTP 200, four seeded events |
 
@@ -26,8 +28,10 @@ Verified on December 11, 2026 using Node.js 22.19.0 and Chrome on Windows.
 10. A stale checkout price is rejected without consuming inventory.
 11. Admin inventory changes cannot prevent confirmed tickets from being returned.
 12. The public reviewer can inspect the Box office and is denied event changes and bookings.
-13. Hosted seeding rejects missing or default admin credentials and a database outside the mounted volume.
-14. Repeated hosted seeding creates one configured admin and four events without a shared customer login.
+13. A receipt can be replayed after the response is lost and the final seat is sold.
+14. Matching concurrent requests share a receipt. Conflicting and malformed keys leave inventory untouched, and different customers use separate key scopes.
+15. Hosted seeding rejects missing or default admin credentials and a database outside the mounted volume.
+16. Repeated hosted seeding creates one configured admin and four events without a shared customer login.
 
 Coverage includes the API router, catalog validation and search, SQLite transaction functions, and authentication.
 
@@ -40,9 +44,14 @@ Coverage includes the API router, catalog validation and search, SQLite transact
 5. Favicon and lens assets, glass and high-contrast settings, reduced motion, and overflow checks at 320, 680, 768 and 1024 pixels.
 
 6. Mobile reviewer sign-in, read-only inventory, and hidden edit controls.
+7. Lost checkout response after the final seat commits. The browser reloads, resumes the request, and confirms there is exactly one booking.
+
+Firefox and WebKit ran the booking and cancellation, mobile reviewer, and lost-response retry scenarios. WebKit here means the Playwright browser engine.
 
 Browser tests use a new seeded database and the built frontend served by Express. The screenshots in the README came from these browser runs.
 
 Hosted-mode smoke testing used a temporary mounted directory and confirmed the same booking and seat count after a service restart.
 
 On the [live Railway deployment](https://afterhours-production-82b107bd.up.railway.app), the recorded booking, ticket total, signed-in session and reduced seat count survived a confirmed restart. Cancelling the test booking restored the seat.
+
+On the retry-enabled deployment, Railway logged a fresh startup between the first checkout and the replay. The same request key still returned the original booking reference, booking time and total. The account had one reservation and one seat was deducted until cancellation.
