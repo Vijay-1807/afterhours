@@ -1,0 +1,22 @@
+import { randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { createApp } from './app.ts';
+import { workspaceDatabase } from './config.ts';
+
+const secret = process.env.JWT_SECRET?.trim();
+if ((process.env.NODE_ENV === 'production' && !secret) || (secret && secret.length < 32)) {
+  throw new Error('Set JWT_SECRET to at least 32 characters.');
+}
+const dist = resolve('dist');
+const db = workspaceDatabase();
+const app = createApp(db, {
+  secret: secret || randomBytes(48).toString('hex'),
+  staticDir: existsSync(resolve(dist, 'index.html')) ? dist : undefined,
+});
+const port = Number(process.env.PORT || 3000);
+const host = process.env.HOST || '127.0.0.1';
+const server = app.listen(port, host, () => console.log('Afterhours listening at http://' + host + ':' + port));
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => server.close(() => db.close()));
+}
