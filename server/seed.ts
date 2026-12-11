@@ -1,7 +1,30 @@
 import { randomUUID } from 'node:crypto';
+import { statSync } from 'node:fs';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { workspaceDatabase } from './config.ts';
 import { transaction } from './database.ts';
 import { createAdmin, createUser } from './security.ts';
+
+const hosted = process.argv.includes('--hosted');
+
+function checkHostedSettings() {
+  const mount = process.env.RAILWAY_VOLUME_MOUNT_PATH;
+  const database = process.env.DATABASE_PATH;
+  if (!mount || !statSync(mount, { throwIfNoEntry: false })?.isDirectory() || !database) {
+    throw new Error('Hosted seeding requires a mounted volume and DATABASE_PATH.');
+  }
+  const fileOnVolume = relative(resolve(mount), resolve(database));
+  if (!fileOnVolume || fileOnVolume === '..' || fileOnVolume.startsWith('..' + sep) || isAbsolute(fileOnVolume)) {
+    throw new Error('DATABASE_PATH must point to a file inside the mounted volume.');
+  }
+  if (!process.env.ADMIN_EMAIL?.trim() || !process.env.ADMIN_PASSWORD ||
+      process.env.ADMIN_PASSWORD.length < 12 || process.env.ADMIN_PASSWORD === 'afterhours-admin') {
+    throw new Error('Set ADMIN_EMAIL and a distinctive ADMIN_PASSWORD of at least 12 characters for the hosted demo.');
+  }
+}
+
+if (hosted) checkHostedSettings();
+else if (process.env.NODE_ENV === 'production') throw new Error('Use --hosted to seed a production environment.');
 
 const db = workspaceDatabase();
 const dayFromNow = (days: number, time: string) => {
@@ -17,22 +40,23 @@ const events = [
   { code: 'VELVET-HOUR', name: 'The Velvet Hour', venue: 'Prithvi Theatre, Mumbai', category: 'theatre', day: 22, time: '18:30', price: 109900, seats: 0 },
 ];
 
-async function ensureDemoUsers() {
-  const findUser = db.prepare('SELECT id FROM users WHERE email = ?');
+async function ensureSeedAccounts() {
+  const findUser = db.prepare('SELECT role FROM users WHERE email = ?');
   const demoEmail = 'demo@afterhours.test';
-  if (!findUser.get(demoEmail)) {
+  if (!hosted && !findUser.get(demoEmail)) {
     await createUser(db, { name: 'Demo Guest', email: demoEmail, password: 'afterhours-demo' });
   }
   const email = (process.env.ADMIN_EMAIL || 'admin@afterhours.test').trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD || 'afterhours-admin';
-  if (!findUser.get(email)) await createAdmin(db, { name: 'Box Office', email, password });
+  const existing = findUser.get(email);
+  if (hosted && existing && existing.role !== 'admin') {
+    throw new Error('ADMIN_EMAIL already belongs to a customer account.');
+  }
+  if (!existing) await createAdmin(db, { name: 'Box Office', email, password });
 }
 
 try {
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('The demo seed is intended for local review.');
-  }
-  await ensureDemoUsers();
+  await ensureSeedAccounts();
   transaction(db, () => {
     const insert = db.prepare(`INSERT INTO events (id, code, name, venue, category, starts_at, price_minor, seats_available)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(code) DO NOTHING`);
@@ -41,7 +65,7 @@ try {
         dayFromNow(event.day, event.time), event.price, event.seats);
     }
   });
-  console.log('Demo accounts and four events are ready.');
+  console.log(hosted ? 'Hosted demo inventory and admin are ready.' : 'Demo accounts and four events are ready.');
 } finally {
   db.close();
 }
