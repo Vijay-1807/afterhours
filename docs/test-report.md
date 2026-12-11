@@ -4,8 +4,8 @@ Verified on December 11, 2026 using Node.js 22.19.0 and Chrome on Windows.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| API integration | `npm test` | 11 passed, 0 failed |
-| API coverage | `npm run coverage` | 95.57% lines, 82.24% branches, 92.31% functions |
+| API integration | `npm test` | 13 passed, 0 failed |
+| API coverage | `npm run coverage` | 96.06% lines, 82.78% branches, 92.31% functions |
 | Type check and production build | `npm run build` | Passed |
 | Browser end-to-end | `npm run test:e2e` | 5 passed, 0 failed |
 | Local preview | `GET /` and `GET /api/catalog` | HTTP 200, four seeded events |
@@ -23,6 +23,8 @@ Verified on December 11, 2026 using Node.js 22.19.0 and Chrome on Windows.
 9. Admin restocking and event removal. Booking history survives event removal.
 10. A stale checkout price is rejected without consuming inventory.
 11. Admin inventory changes cannot prevent confirmed tickets from being returned.
+12. Hosted seeding rejects missing or default admin credentials and a database outside the mounted volume.
+13. Repeated hosted seeding creates one configured admin and four events without a shared customer login.
 
 Coverage includes the API router, catalog validation and search, SQLite transaction functions, and authentication.
 
@@ -35,3 +37,5 @@ Coverage includes the API router, catalog validation and search, SQLite transact
 5. Favicon and lens assets, glass and high-contrast settings, reduced motion, and overflow checks at 320, 680, 768 and 1024 pixels.
 
 Browser tests use a new seeded database and the built frontend served by Express. The screenshots in the README came from these browser runs.
+
+Hosted-mode smoke testing used a temporary mounted directory and confirmed the same booking and seat count after a service restart.

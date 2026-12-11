@@ -1,3 +1,5 @@
-# OpenAI Codex chat
+# Assessment conversation
 
-`openai-codex.jsonl` contains the user and assistant message records from the Codex chat used to build Afterhours, in the JSONL format saved by Codex. Personal details and local paths are redacted. ImageGen was invoked within this same chat.
+[Open the original Codex chat records](openai-codex.jsonl). Read the file from top to bottom. Each JSONL line is a saved user or assistant message from the same assessment chat, including the initial build request, design revision, submission checks and deployment request.
+
+The records remain in Codex’s native JSONL format. Redactions cover credentials, identifying details, local paths and tracking parameters. ImageGen and Firecrawl were used within this chat.
