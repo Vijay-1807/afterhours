@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 
 async function capture(page: Page, name: string, fullPage = false) {
   if (!process.env.UPDATE_SCREENSHOTS) return;
+  await expect(page.locator('.toast-region')).toBeEmpty({ timeout: 6500 });
   await page.evaluate(async () => {
     await document.fonts.ready;
     for (const img of document.images) img.loading = 'eager';

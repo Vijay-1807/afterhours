@@ -6,12 +6,30 @@ Afterhours is a responsive event booking app for concerts, conferences, sports a
 
 ## Reviewer quick-start
 
-- **Customer flow on Railway.** [Open the live demo](https://afterhours-production-82b107bd.up.railway.app), create a customer account, book tickets for **Night Signal**, then open **My bookings** to view or cancel the reservation.
-- **Administrator flow on your computer.** [Run and seed the project locally](#run-locally), then use the Administrator login in the table below. Select **Box office** next to **My bookings** to create, edit, delete or restock an event.
+1. **Inspect Box office online.** Open the [hosted Box office](https://afterhours-production-82b107bd.up.railway.app/#box-office) and select **Sign in**. Use the public, read-only reviewer account below. It can view listings, prices and seat availability.
+2. **Try booking and cancellation online.** Sign out of the reviewer account, [open the live demo](https://afterhours-production-82b107bd.up.railway.app) and register a customer account. Book **Night Signal**, then use **My bookings** to view or cancel your reservation.
+3. **Try admin changes locally.** [Run and seed the project](#run-locally) and sign in with the local administrator account. Use **Box office** to create, edit, restock or delete a listing.
 
-![Desktop event discovery](docs/screenshots/discover-desktop.png)
+| Hosted reviewer sign-in | Value |
+| --- | --- |
+| Email | `box-office-review@afterhours.test` |
+| Password | `afterhours-review-demo` |
 
-[Visual design](docs/DESIGN.md) · [Mobile discovery](docs/screenshots/discover-mobile.png) · [Ticket checkout](docs/screenshots/ticket-checkout.png) · [My bookings](docs/screenshots/my-bookings.png) · [Box office](docs/screenshots/box-office.png)
+## Screenshots
+
+### Desktop
+
+[![Full desktop event discovery page](docs/screenshots/discover-desktop.png)](docs/screenshots/discover-desktop.png)
+
+[Full checkout preview](docs/screenshots/ticket-checkout.png) · [Full booking history](docs/screenshots/my-bookings.png) · [Full administrator Box office](docs/screenshots/box-office.png)
+
+### Mobile
+
+<a href="docs/screenshots/discover-mobile.png"><img src="docs/screenshots/discover-mobile.png" width="230" alt="Full mobile event discovery page" /></a>
+<a href="docs/screenshots/ticket-checkout-mobile.png"><img src="docs/screenshots/ticket-checkout-mobile.png" width="230" alt="Mobile ticket checkout" /></a>
+<a href="docs/screenshots/box-office-mobile.png"><img src="docs/screenshots/box-office-mobile.png" width="230" alt="Full mobile reviewer Box office" /></a>
+
+[Visual design and accessibility settings](docs/DESIGN.md)
 
 ## Run locally
 
@@ -48,7 +66,7 @@ Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Vite proxies `/api` to Expr
 
 Deploy one Railway service with a fresh volume mounted at `/data`. Railpack detects `npm run build` and `npm start`. Set the health check path to `/api/catalog` if you enable health checks in the dashboard. Set `DATABASE_PATH=/data/afterhours.sqlite`, `HOST=0.0.0.0`, `NODE_ENV=production` and `RAILPACK_NODE_VERSION=22`. Set a random `JWT_SECRET` of at least 32 characters and supply `ADMIN_EMAIL` and a private `ADMIN_PASSWORD` of at least 12 characters in the service variables.
 
-At startup, Railway supplies `RAILWAY_VOLUME_MOUNT_PATH`, which triggers hosted seeding. The hosted seed checks that the database file is inside the mounted volume. It adds the sample events and the configured admin. Public reviewers can register their own customer accounts. Subsequent starts reuse the same data. I verified this by booking through the public API, restarting the service in Railway, and checking that the booking, its price, the session and the seat count persisted. [Railway volume documentation](https://docs.railway.com/volumes)
+At startup, Railway supplies `RAILWAY_VOLUME_MOUNT_PATH`, which triggers hosted seeding. The hosted seed checks that the database file is inside the mounted volume. It adds the sample events and the configured admin. Set `ENABLE_REVIEWER_LOGIN=1` to seed the public read-only reviewer account. Reviewers can register their own customer accounts to book tickets. Subsequent starts reuse the same data. I verified this by booking through the public API, restarting the service in Railway, and checking that the booking, its price, the session and the seat count persisted. [Railway volume documentation](https://docs.railway.com/volumes)
 
 ## Architecture and business rules
 
@@ -76,7 +94,7 @@ All paths start with `/api`. Protected routes take `Authorization: Bearer <token
 | `POST /events/:id/add-seats` | Admin | Restock with `{ "seats": 50 }` |
 | `GET /bookings/me` | Signed in | List the current user’s bookings |
 | `POST /bookings/:id/cancel` | Booking owner | Cancel a confirmed reservation before start time |
-| `GET /admin/events` | Admin | List active listings, including started events |
+| `GET /admin/events` | Admin or reviewer | List active listings, including started events |
 
 Event creation accepts `code`, `name`, `venue`, `category`, `startsAt`, `priceMinor` and `seats`. The supported categories are `concert`, `conference`, `sports` and `theatre`. Send an ISO 8601 timestamp with an explicit timezone for `startsAt`. The response reports `seatsAvailable`.
 
