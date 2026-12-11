@@ -4,7 +4,7 @@ import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { workspaceDatabase } from './config.ts';
 import { transaction } from './database.ts';
 import type { DatabaseSync } from 'node:sqlite';
-import { createAdmin, createUser } from './security.ts';
+import { createAdmin, createUser, seedReviewer } from './security.ts';
 
 function checkHostedSettings() {
   const mount = process.env.RAILWAY_VOLUME_MOUNT_PATH;
@@ -57,6 +57,13 @@ export async function seedDatabase(hosted: boolean) {
   const db = workspaceDatabase();
   try {
     await ensureSeedAccounts(db, hosted);
+    if (process.env.ENABLE_REVIEWER_LOGIN === '1') {
+      await seedReviewer(db, {
+        name: 'Box Office Reviewer',
+        email: 'box-office-review@afterhours.test',
+        password: 'afterhours-review-demo',
+      });
+    }
     transaction(db, () => {
       const insert = db.prepare(`INSERT INTO events (id, code, name, venue, category, starts_at, price_minor, seats_available)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(code) DO NOTHING`);

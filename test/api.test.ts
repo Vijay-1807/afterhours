@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createApp } from '../server/app.ts';
 import { openDatabase } from '../server/database.ts';
-import { createAdmin, createUser } from '../server/security.ts';
+import { createAdmin, seedReviewer } from '../server/security.ts';
 
 const directory = mkdtempSync(join(tmpdir(), 'afterhours-'));
 const filename = join(directory, 'test.sqlite');
@@ -56,8 +56,8 @@ async function availability(id: string) {
 before(async () => {
   db = openDatabase(filename);
   await createAdmin(db, { name: 'Admin', email: 'admin@example.test', password: 'admin-pass123' });
-  const reviewer = await createUser(db, reviewerCredentials);
-  const app = createApp(db, { secret, reviewerId: reviewer.id, clock: () => now, logger: () => {} });
+  await seedReviewer(db, reviewerCredentials);
+  const app = createApp(db, { secret, clock: () => now, logger: () => {} });
   await new Promise<void>((resolve, reject) => {
     server = app.listen(0, '127.0.0.1', error => error ? reject(error) : resolve());
   });

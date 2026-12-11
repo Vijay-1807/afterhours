@@ -12,6 +12,10 @@ export function openDatabase(filename: string) {
       password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('customer', 'admin'))
     ) STRICT;
 
+    CREATE TABLE IF NOT EXISTS reviewer_accounts (
+      user_id TEXT PRIMARY KEY REFERENCES users(id)
+    ) STRICT;
+
     CREATE TABLE IF NOT EXISTS events (
       id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL,
       venue TEXT NOT NULL, category TEXT NOT NULL, starts_at TEXT NOT NULL,

@@ -20,6 +20,7 @@ export default defineConfig({
     env: {
       DATABASE_PATH: join(tmpdir(), 'afterhours-playwright-' + randomUUID() + '.sqlite'),
       NODE_ENV: 'test',
+      ENABLE_REVIEWER_LOGIN: '1',
       HOST: '127.0.0.1',
       PORT: String(port),
       JWT_SECRET: 'local-playwright-secret-not-for-production',

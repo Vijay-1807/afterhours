@@ -7,16 +7,16 @@ import { categories, errorMessage, money, request, type Event } from './model';
 export type ManageAction = { kind: 'edit' | 'seats' | 'delete'; event: Event } | { kind: 'create' };
 
 export function Admin({ events, loading, error, manage, retry }: {
-  events: Event[]; loading: boolean; error: string; manage: (action: ManageAction) => void; retry: () => void;
+  events: Event[]; loading: boolean; error: string; manage?: (action: ManageAction) => void; retry: () => void;
 }) {
   return <section className="subpage">
     <div className="admin-head"><div><h1>Box office<span>.</span></h1>
-      <p className="subpage-description">Manage your listings and ticket inventory.</p></div>
-      <button className="button button-dark" onClick={() => manage({ kind: 'create' })}><Plus size={17} /> Add event</button>
+      <p className="subpage-description">{manage ? 'Manage your listings and ticket inventory.' : 'Read-only reviewer access. View event listings and seat inventory.'}</p></div>
+      {manage && <button className="button button-dark" onClick={() => manage({ kind: 'create' })}><Plus size={17} /> Add event</button>}
     </div>
     {error ? <div className="stack"><Problem message={error} /><button className="button button-outline self-start" onClick={retry}>Try again</button></div>
       : loading && !events.length ? <p className="muted" role="status">Loading events…</p>
-      : !events.length ? <Empty title="No events yet" message="Use Add event to publish your first listing." />
+      : !events.length ? <Empty title="No events yet" message={manage ? "Use Add event to publish your first listing." : "Event listings will appear here."} />
       : <div className="ticket-list">{events.map(event => <article className="admin-card" key={event.id}>
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -27,11 +27,11 @@ export function Admin({ events, loading, error, manage, retry }: {
         </div>
         <div className="admin-actions">
           <span className="muted">{event.seatsAvailable} available · {money(event.priceMinor)}</span>
-          <div className="flex flex-wrap gap-2">
+          {manage && <div className="flex flex-wrap gap-2">
             <button className="button button-outline button-small" onClick={() => manage({ kind: 'edit', event })}><Edit3 size={15} /> Edit</button>
             <button className="button button-outline button-small" onClick={() => manage({ kind: 'seats', event })}><Plus size={15} /> Add seats</button>
             <button className="button button-outline button-small" onClick={() => manage({ kind: 'delete', event })}><Trash2 size={15} /> Delete</button>
-          </div>
+          </div>}
         </div>
       </article>)}</div>}
   </section>;

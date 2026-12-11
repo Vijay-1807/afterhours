@@ -19,7 +19,7 @@ export type Booking = {
 };
 export type Session = {
   token: string;
-  user: { id: string; name: string; email: string; role: 'customer' | 'admin' };
+  user: { id: string; name: string; email: string; role: 'customer' | 'admin' | 'reviewer' };
 };
 export type Filters = {
   category: Category | ''; q: string; name: string; venue: string; dateFrom: string; dateTo: string;

@@ -55,8 +55,8 @@ function Nav({ page, session, signIn, signOut }: {
       <a className="brand" href="#discover" aria-label="Afterhours home"><Wordmark /></a>
       <nav className="nav" aria-label="Primary">
         <a href="#discover" aria-current={page === 'discover' ? 'page' : undefined}><Compass size={16} /> Discover</a>
-        <a href="#bookings" aria-current={page === 'bookings' ? 'page' : undefined}><Ticket size={16} /> My bookings</a>
-        {session?.user.role === 'admin' && <a href="#box-office" aria-current={page === 'admin' ? 'page' : undefined}><Settings2 size={16} /> Box office</a>}
+        {session?.user.role !== 'reviewer' && <a href="#bookings" aria-current={page === 'bookings' ? 'page' : undefined}><Ticket size={16} /> My bookings</a>}
+        {(session?.user.role === 'admin' || session?.user.role === 'reviewer') && <a href="#box-office" aria-current={page === 'admin' ? 'page' : undefined}><Settings2 size={16} /> Box office</a>}
       </nav>
       {session ? <div className="user-actions"><span className="user-name"><UserRound size={15} /> {session.user.name}</span>
         <button className="icon-button" type="button" aria-label="Sign out" title="Sign out" onClick={signOut}><LogOut size={17} /></button></div>
@@ -101,6 +101,8 @@ export default function App() {
   const [version, setVersion] = useState(0);
   const [notice, setNotice] = useState('');
   const token = session?.token;
+  const isReviewer = session?.user.role === 'reviewer';
+  const canManage = session?.user.role === 'admin';
 
   const refresh = () => setVersion(value => value + 1);
   const storeSession = useCallback((value: Session | null) => {
@@ -144,8 +146,8 @@ export default function App() {
   const base = useResource<{ events: Event[] }>(page === 'discover' ? catalog : null, token, version, unauthorized);
   const filteredPath = catalog + (token ? '/search' : '') + '?' + query;
   const filtered = useResource<{ events: Event[] }>(page === 'discover' && query ? filteredPath : null, token, version, unauthorized);
-  const bookings = useResource<{ bookings: Booking[] }>(page === 'bookings' && token ? '/bookings/me' : null, token, version, unauthorized);
-  const admin = useResource<{ events: Event[] }>(page === 'admin' && session?.user.role === 'admin' ? '/admin/events' : null, token, version, unauthorized);
+  const bookings = useResource<{ bookings: Booking[] }>(page === 'bookings' && token && !isReviewer ? '/bookings/me' : null, token, version, unauthorized);
+  const admin = useResource<{ events: Event[] }>(page === 'admin' && (canManage || isReviewer) ? '/admin/events' : null, token, version, unauthorized);
   const results = query ? filtered : base;
   const allEvents = base.data?.events ?? [];
   const featured = allEvents.find(event => event.code === 'NIGHT-SIGNAL') ?? allEvents.find(event => event.seatsAvailable > 0);
@@ -156,7 +158,8 @@ export default function App() {
   }
 
   function book(event: Event) {
-    if (token) setModal({ kind: 'book', event });
+    if (isReviewer) setNotice('Sign out of the reviewer account before booking tickets.');
+    else if (token) setModal({ kind: 'book', event });
     else signIn(event);
   }
 
@@ -188,16 +191,16 @@ export default function App() {
     <main className="frame main" id="main">
       {page === 'discover' && <Discover events={results.data?.events ?? []} featured={featured} filters={filters} setFilters={setFilters}
         loading={results.loading} error={results.error} retry={refresh} openFilters={() => setModal({ kind: 'filters' })} book={book} />}
-      {page === 'bookings' && (session ? <Bookings key={session.user.id} bookings={bookings.data?.bookings ?? []} loading={bookings.loading}
+      {page === 'bookings' && (session && !isReviewer ? <Bookings key={session.user.id} bookings={bookings.data?.bookings ?? []} loading={bookings.loading}
         error={bookings.error} retry={refresh} cancel={booking => setModal({ kind: 'cancel', booking })} />
         : <section className="subpage"><h1>My bookings<span>.</span></h1>
           <Empty title="Sign in to see your tickets" message="Your reservations and booking details will be here.">
             <button className="button button-dark" onClick={() => signIn()}>Sign in <ArrowUpRight size={16} /></button>
           </Empty></section>)}
-      {page === 'admin' && (session?.user.role === 'admin' ?
+      {page === 'admin' && (canManage || isReviewer ?
         <Admin events={admin.data?.events ?? []} loading={admin.loading} error={admin.error} retry={refresh}
-          manage={action => setModal({ kind: 'admin', action })} />
-        : <section className="subpage"><h1>Box office<span>.</span></h1><Empty title="Administrator access" message="Sign in with an administrator account to manage events.">
+          manage={canManage ? action => setModal({ kind: 'admin', action }) : undefined} />
+        : <section className="subpage"><h1>Box office<span>.</span></h1><Empty title="Administrator access" message="Sign in with an administrator or reviewer account to open the Box office.">
           <button className="button button-dark" onClick={() => signIn()}>Sign in <ArrowUpRight size={16} /></button>
         </Empty></section>)}
     </main>
@@ -208,7 +211,10 @@ export default function App() {
       {modal.kind === 'auth' && <AuthForm mode={mode} setMode={setMode} onSuccess={value => {
         storeSession(value);
         setNotice('Signed in as ' + value.user.name + '.');
-        setModal(modal.event ? { kind: 'book', event: modal.event } : null);
+        if (value.user.role === 'reviewer') {
+          close();
+          location.hash = '#box-office';
+        } else setModal(modal.event ? { kind: 'book', event: modal.event } : null);
       }} />}
       {modal.kind === 'filters' && <FilterForm current={filters} apply={values => { setFilters(previous => ({ ...previous, ...values })); close(); }} />}
       {modal.kind === 'book' && token && <BookForm event={allEvents.find(event => event.id === modal.event.id) ?? modal.event}

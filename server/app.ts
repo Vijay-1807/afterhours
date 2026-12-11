@@ -2,7 +2,7 @@ import express, { type ErrorRequestHandler } from 'express';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { ApiError, transaction, withUnique } from './database.ts';
-import { authenticate, createUser, requireAdmin, requireUser, session } from './security.ts';
+import { authenticate, createUser, requireAdmin, requireBookingAccess, requireBoxOffice, requireUser, session } from './security.ts';
 import { eventColumns, eventInput, upcoming, whole, type Event } from './catalog.ts';
 
 type Options = { secret: string; clock?: () => Date; logger?: (error: unknown) => void; staticDir?: string };
@@ -26,9 +26,10 @@ export function createApp(db: DatabaseSync, options: Options) {
   // Visitors can preview the public listings. The assessment's event routes require authentication.
   api.get('/catalog', (req, res) => res.json({ events: upcoming(db, now(), req.query) }));
   api.use(['/events', '/bookings', '/admin'], userOnly);
+  api.use('/bookings', requireBookingAccess);
   api.get('/events', (_req, res) => res.json({ events: upcoming(db, now(), {}) }));
   api.get('/events/search', (req, res) => res.json({ events: upcoming(db, now(), req.query) }));
-  api.get('/admin/events', requireAdmin, (_req, res) => {
+  api.get('/admin/events', requireBoxOffice, (_req, res) => {
     res.json({ events: db.prepare(`SELECT ${eventColumns} FROM events WHERE deleted_at IS NULL ORDER BY starts_at, id`).all() });
   });
 
@@ -89,7 +90,7 @@ export function createApp(db: DatabaseSync, options: Options) {
     res.json(event);
   });
 
-  api.post('/events/:id/book', (req, res) => {
+  api.post('/events/:id/book', requireBookingAccess, (req, res) => {
     const tickets = whole(req.body?.tickets, 'Tickets', 1, Number.MAX_SAFE_INTEGER);
     const expectedPrice = req.body?.expectedPriceMinor === undefined
       ? undefined : whole(req.body.expectedPriceMinor, 'Expected ticket price in paise', 0, 100_000_000);

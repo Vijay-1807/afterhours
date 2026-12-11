@@ -8,9 +8,12 @@ import { ApiError, withUnique } from './database.ts';
 const deriveKey = promisify(scrypt);
 const dummyHash = '0'.repeat(32) + ':' + '0'.repeat(128);
 type Role = 'customer' | 'admin';
-export type User = { id: string; name: string; email: string; role: Role };
+export type User = { id: string; name: string; email: string; role: Role | 'reviewer' };
 type Credentials = { name: string; email: string; password: string };
 type UserRow = User & { password_hash: string };
+const userProjection = `u.id, u.name, u.email,
+  CASE WHEN r.user_id IS NOT NULL THEN 'reviewer' ELSE u.role END AS role`;
+const userSource = 'FROM users u LEFT JOIN reviewer_accounts r ON r.user_id = u.id';
 
 export async function createUser(db: DatabaseSync, input: Partial<Credentials>, role: Role = 'customer'): Promise<User> {
   const name = typeof input.name === 'string' ? input.name.trim() : '';
@@ -47,7 +50,7 @@ export async function authenticate(db: DatabaseSync, input: Partial<Credentials>
   if (!email || typeof password !== 'string' || !password || password.length > 128) {
     throw new ApiError(401, 'Email or password is incorrect.');
   }
-  const row = db.prepare('SELECT * FROM users WHERE email = ?').get(email) as UserRow | undefined;
+  const row = db.prepare(`SELECT ${userProjection}, u.password_hash ${userSource} WHERE u.email = ?`).get(email) as UserRow | undefined;
   const [salt, storedKey] = (row?.password_hash ?? dummyHash).split(':');
   const actual = await deriveKey(password, salt, 64) as Buffer;
   if (!timingSafeEqual(actual, Buffer.from(storedKey, 'hex')) || !row) {
@@ -73,7 +76,7 @@ export function requireUser(db: DatabaseSync, secret: string): RequestHandler {
     } catch {
       throw new ApiError(401, 'Your session is invalid or has expired. Sign in again.');
     }
-    const user = id && db.prepare('SELECT id, name, email, role FROM users WHERE id = ?').get(id);
+    const user = id && db.prepare(`SELECT ${userProjection} ${userSource} WHERE u.id = ?`).get(id);
     if (!user) throw new ApiError(401, 'This account is unavailable.');
     res.locals.user = user;
     next();
@@ -82,5 +85,22 @@ export function requireUser(db: DatabaseSync, secret: string): RequestHandler {
 
 export const requireAdmin: RequestHandler = (_req, res, next) => {
   if (res.locals.user.role !== 'admin') throw new ApiError(403, 'Only administrators can make this change.');
+  next();
+};
+
+export async function seedReviewer(db: DatabaseSync, input: Credentials) {
+  const exists = db.prepare('SELECT id FROM users WHERE email = ?').get(normalEmail(input.email));
+  const user = exists ? await authenticate(db, input) : await createUser(db, input);
+  if (user.role === 'admin') throw new Error('The public reviewer must use a separate account.');
+  db.prepare('INSERT INTO reviewer_accounts (user_id) VALUES (?) ON CONFLICT(user_id) DO NOTHING').run(user.id);
+}
+
+export const requireBoxOffice: RequestHandler = (req, res, next) => {
+  if (res.locals.user.role === 'reviewer') next();
+  else requireAdmin(req, res, next);
+};
+
+export const requireBookingAccess: RequestHandler = (_req, res, next) => {
+  if (res.locals.user.role === 'reviewer') throw new ApiError(403, 'Sign in with a personal account to book tickets.');
   next();
 };
