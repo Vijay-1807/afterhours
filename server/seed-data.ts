@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { demoAdministrator, demoCustomer } from './demo-accounts.ts';
 import { workspaceDatabase } from './config.ts';
 import { openDatabase, transaction } from './database.ts';
 import type { DatabaseSync } from 'node:sqlite';
@@ -17,7 +18,7 @@ function checkHostedSettings() {
     throw new Error('DATABASE_PATH must point to a file inside the mounted volume.');
   }
   if (!process.env.ADMIN_EMAIL?.trim() || !process.env.ADMIN_PASSWORD ||
-      process.env.ADMIN_PASSWORD.length < 12 || process.env.ADMIN_PASSWORD === 'afterhours-admin') {
+      process.env.ADMIN_PASSWORD.length < 12 || process.env.ADMIN_PASSWORD === demoAdministrator.password) {
     throw new Error('Set ADMIN_EMAIL and a distinctive ADMIN_PASSWORD of at least 12 characters for the hosted demo.');
   }
 }
@@ -44,12 +45,6 @@ function seedEventListings(db: DatabaseSync) {
   }
 }
 
-export const sandboxAdmin = {
-  name: 'Sandbox Admin',
-  email: 'sandbox-admin@afterhours.test',
-  password: 'afterhours-sandbox-demo',
-};
-
 export async function openAdminSandbox() {
   // An empty SQLite filename creates a private temporary database for this connection.
   const db = openDatabase('');
@@ -60,7 +55,8 @@ export async function openAdminSandbox() {
     });
   }
   try {
-    await createAdmin(db, sandboxAdmin);
+    await createAdmin(db, { ...demoAdministrator, name: 'Sandbox Admin' });
+    await createUser(db, { ...demoCustomer, name: 'Demo Customer' });
     resetSandbox();
     return { db, resetSandbox };
   } catch (error) {
@@ -71,12 +67,11 @@ export async function openAdminSandbox() {
 
 async function ensureSeedAccounts(db: DatabaseSync, hosted: boolean) {
   const findUser = db.prepare('SELECT role FROM users WHERE email = ?');
-  const demoEmail = 'demo@afterhours.test';
-  if (!hosted && !findUser.get(demoEmail)) {
-    await createUser(db, { name: 'Demo Guest', email: demoEmail, password: 'afterhours-demo' });
+  if (!hosted && !findUser.get(demoCustomer.email)) {
+    await createUser(db, { ...demoCustomer, name: 'Demo Customer' });
   }
-  const email = (process.env.ADMIN_EMAIL || 'admin@afterhours.test').trim().toLowerCase();
-  const password = process.env.ADMIN_PASSWORD || 'afterhours-admin';
+  const email = (process.env.ADMIN_EMAIL || demoAdministrator.email).trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD || demoAdministrator.password;
   const existing = findUser.get(email);
   if (hosted && existing && existing.role !== 'admin') {
     throw new Error('ADMIN_EMAIL already belongs to a customer account.');

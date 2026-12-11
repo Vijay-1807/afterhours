@@ -1,6 +1,7 @@
 import express, { type ErrorRequestHandler } from 'express';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { demoAccounts } from './demo-accounts.ts';
 import { ApiError, transaction, withUnique } from './database.ts';
 import { authenticate, createUser, requireAdmin, requireBookingAccess, requireBoxOffice, requireUser, session } from './security.ts';
 import { eventColumns, eventInput, upcoming, whole, type Event } from './catalog.ts';
@@ -15,6 +16,10 @@ export function createApp(db: DatabaseSync, options: Options) {
   app.disable('x-powered-by');
   app.use('/api', api);
   api.use(express.json({ limit: '16kb' }));
+
+  api.get('/demo-accounts', (_req, res) => {
+    res.json({ accounts: options.resetSandbox ? demoAccounts : [] });
+  });
 
   api.post('/auth/register', async (req, res) => {
     res.status(201).json(session(await createUser(db, req.body ?? {}), options.secret));

@@ -210,7 +210,10 @@ export default function App() {
       <p>Demo ticketing platform · All event times in IST</p><a className="footer-link" href="#lineup">Explore events <ArrowUpRight size={15} /></a></div></footer>
     <div className="toast-region" role="status">{notice && <span>{notice}</span>}</div>
     {modal && dialogTitle && <Dialog key={modal.kind} title={dialogTitle} close={close}>
-      {modal.kind === 'auth' && <AuthForm mode={mode} setMode={setMode} onSuccess={value => {
+      {modal.kind === 'auth' && <AuthForm mode={mode} setMode={setMode} onGuest={() => {
+        close();
+        location.hash = '#discover';
+      }} onSuccess={value => {
         storeSession(value);
         setNotice('Signed in as ' + value.user.name + '.');
         if (value.user.role === 'reviewer') {

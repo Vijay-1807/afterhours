@@ -13,7 +13,10 @@ async function capture(page: Page, name: string, fullPage = false) {
 }
 
 test('desktop visitors can search, filter, and identify sold-out events', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#box-office');
+  await page.getByRole('main').getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue as guest', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText('4 events', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sold out', exact: true })).toBeDisabled();
   await capture(page, 'discover-desktop', true);

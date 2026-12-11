@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowRight, Check, Minus, Plus, Ticket } from 'lucide-react';
 import { advancedKeys, errorMessage, eventImage, money, request, RequestError, type Event, type Filters, type Session } from './model';
 import { EventMeta, Problem } from './components';
@@ -7,12 +7,26 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   return <label className="field"><span>{label}</span>{children}</label>;
 }
 
-export function AuthForm({ mode, setMode, onSuccess }: {
-  mode: 'login' | 'register'; setMode: (value: 'login' | 'register') => void; onSuccess: (session: Session) => void;
+type DemoAccount = { role: 'admin' | 'customer'; email: string; password: string };
+
+export function AuthForm({ mode, setMode, onSuccess, onGuest }: {
+  mode: 'login' | 'register'; setMode: (value: 'login' | 'register') => void;
+  onSuccess: (session: Session) => void; onGuest: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const registration = mode === 'register';
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [accounts, setAccounts] = useState<DemoAccount[]>([]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    request<{ accounts: DemoAccount[] }>('/demo-accounts', { signal: controller.signal })
+      .then(result => setAccounts(result.accounts))
+      .catch(() => {}); // Manual sign-in is available while demo choices are unavailable.
+    return () => controller.abort();
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -30,17 +44,28 @@ export function AuthForm({ mode, setMode, onSuccess }: {
 
   return <form className="stack" onSubmit={submit}>
     <p className="muted">{registration ? 'Create an account to reserve tickets and manage your bookings.' : 'Sign in to reserve tickets and manage your bookings.'}</p>
+    {!registration && accounts.length > 0 && <div className="flex flex-wrap gap-2" role="group" aria-label="Fill a demo login">
+      {accounts.map(account => <button key={account.email} type="button" disabled={busy}
+        className="button button-outline button-small" onClick={() => {
+          setEmail(account.email);
+          setPassword(account.password);
+          setError('');
+        }}>
+        {account.role === 'admin' ? 'Use demo admin' : 'Use demo customer'}
+      </button>)}
+    </div>}
     {registration && <Field label="Name"><input name="name" autoComplete="name" required maxLength={80} /></Field>}
-    <Field label="Email"><input name="email" type="email" autoComplete="email" required maxLength={254} /></Field>
-    <Field label="Password"><input key={mode} name="password" type="password" autoComplete={registration ? 'new-password' : 'current-password'} minLength={registration ? 10 : undefined} maxLength={128} required /></Field>
+    <Field label="Email"><input name="email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={254} /></Field>
+    <Field label="Password"><input key={mode} name="password" type="password" autoComplete={registration ? 'new-password' : 'current-password'} minLength={registration ? 10 : undefined} maxLength={128} value={password} onChange={event => setPassword(event.target.value)} required /></Field>
     {registration && <small className="muted">Use at least 10 characters.</small>}
     {error && <Problem message={error} />}
     <button className="button button-dark" disabled={busy}>{busy ? 'Please wait…' : registration ? 'Create account' : 'Sign in'} <ArrowRight size={17} /></button>
     <p className="auth-switch">{registration ? 'Already have an account?' : 'New to Afterhours?'}{' '}
-      <button type="button" className="inline-link" disabled={busy} onClick={() => { setError(''); setMode(registration ? 'login' : 'register'); }}>
+      <button type="button" className="inline-link" disabled={busy} onClick={() => { setError(''); setPassword(''); setMode(registration ? 'login' : 'register'); }}>
         {registration ? 'Sign in' : 'Create an account'}
       </button>
     </p>
+    <button type="button" className="button button-outline" disabled={busy} onClick={onGuest}>Continue as guest</button>
   </form>;
 }
 
