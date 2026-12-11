@@ -56,7 +56,9 @@ before(async () => {
   db = openDatabase(filename);
   await createAdmin(db, { name: 'Admin', email: 'admin@example.test', password: 'admin-pass123' });
   const app = createApp(db, { secret, clock: () => now, logger: () => {} });
-  await new Promise<void>(resolve => { server = app.listen(0, '127.0.0.1', resolve); });
+  await new Promise<void>((resolve, reject) => {
+    server = app.listen(0, '127.0.0.1', error => error ? reject(error) : resolve());
+  });
   const address = server.address();
   assert(address && typeof address !== 'string');
   origin = 'http://127.0.0.1:' + address.port;
