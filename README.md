@@ -4,6 +4,11 @@
 
 Afterhours is a responsive event booking app for concerts, conferences, sports and theatre. Visitors can browse and filter the lineup. Signed-in customers can reserve tickets, view booking references and cancel before the event starts. The Box office gives administrators control over listings and ticket inventory.
 
+## Reviewer quick-start
+
+- **Customer flow on Railway.** [Open the live demo](https://afterhours-production-82b107bd.up.railway.app), create a customer account, book tickets for **Night Signal**, then open **My bookings** to view or cancel the reservation.
+- **Administrator flow on your computer.** [Run and seed the project locally](#run-locally), then use the Administrator login in the table below. Select **Box office** next to **My bookings** to create, edit, delete or restock an event.
+
 ![Desktop event discovery](docs/screenshots/discover-desktop.png)
 
 [Visual design](docs/DESIGN.md) · [Mobile discovery](docs/screenshots/discover-mobile.png) · [Ticket checkout](docs/screenshots/ticket-checkout.png) · [My bookings](docs/screenshots/my-bookings.png) · [Box office](docs/screenshots/box-office.png)
@@ -21,7 +26,7 @@ npm start
 
 Open [http://127.0.0.1:3000](http://127.0.0.1:3000) for the frontend and API on one server. The seed command creates the database at `data/afterhours.sqlite` and adds four sample events with upcoming dates. Re-running the seed leaves existing listings and bookings in place.
 
-| Role | Email | Password |
+| Local demo role | Email | Password |
 | --- | --- | --- |
 | Customer | `demo@afterhours.test` | `afterhours-demo` |
 | Administrator | `admin@afterhours.test` | `afterhours-admin` |
