@@ -3,7 +3,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import { advancedKeys, categories, day, emptyFilters, eventImage, month, type Category, type Event, type Filters } from './model';
 import { Empty, EventCard, EventMeta, Problem } from './components';
 
-function Hero({ event, book }: { event?: Event; book: (event: Event) => void }) {
+function Hero({ event, book, resume }: { event?: Event; book: (event: Event) => void; resume: boolean }) {
   const soldOut = event && event.seatsAvailable <= 0;
   const started = event && Date.parse(event.startsAt) <= Date.now();
   const date = event && new Date(event.startsAt);
@@ -28,8 +28,8 @@ function Hero({ event, book }: { event?: Event; book: (event: Event) => void }) 
       <h1 id="hero-title">{event?.name ?? 'Upcoming events'}</h1>
       {event && <>
         <EventMeta event={event} />
-        <button type="button" className="button button-accent" onClick={() => book(event)} disabled={soldOut || started}>
-          {started ? 'Event started' : soldOut ? 'Sold out' : <>Book tickets <ArrowUpRight size={18} aria-hidden="true" /></>}
+        <button type="button" className="button button-accent" onClick={() => book(event)} disabled={!resume && (soldOut || started)}>
+          {resume ? 'Resume booking' : started ? 'Event started' : soldOut ? 'Sold out' : <>Book tickets <ArrowUpRight size={18} aria-hidden="true" /></>}
         </button>
       </>}
     </div>
@@ -38,14 +38,14 @@ function Hero({ event, book }: { event?: Event; book: (event: Event) => void }) 
 
 type DiscoveryProps = {
   events: Event[]; featured?: Event; filters: Filters; setFilters: Dispatch<SetStateAction<Filters>>;
-  loading: boolean; error: string; openFilters: () => void; book: (event: Event) => void; retry: () => void;
+  loading: boolean; error: string; openFilters: () => void; book: (event: Event) => void; retry: () => void; hasPending: (event: Event) => boolean;
 };
 
-export function Discover({ events, featured, filters, setFilters, loading, error, openFilters, book, retry }: DiscoveryProps) {
+export function Discover({ events, featured, filters, setFilters, loading, error, openFilters, book, retry, hasPending }: DiscoveryProps) {
   const activeCount = advancedKeys.filter(key => Boolean(filters[key])).length;
   const hasFilters = Object.values(filters).some(Boolean);
   return <>
-    <Hero event={featured} book={book} />
+    <Hero event={featured} book={book} resume={!!featured && hasPending(featured)} />
     <section className="lineup" id="lineup" aria-labelledby="lineup-title">
       <div className="lineup-head">
         <h2 id="lineup-title">Upcoming events</h2>
@@ -71,7 +71,7 @@ export function Discover({ events, featured, filters, setFilters, loading, error
       </div>
       {error ? <div className="stack"><Problem message={error} /><button className="button button-outline self-start" onClick={retry}>Try again</button></div>
         : loading && !events.length ? <div className="event-grid" aria-hidden="true">{[1, 2, 3, 4].map(number => <div className="skeleton" key={number} />)}</div>
-        : events.length ? <div className="event-grid" aria-busy={loading}>{events.map(event => <EventCard key={event.id} event={event} onBook={() => book(event)} />)}</div>
+        : events.length ? <div className="event-grid" aria-busy={loading}>{events.map(event => <EventCard key={event.id} event={event} resume={hasPending(event)} onBook={() => book(event)} />)}</div>
         : <Empty title={hasFilters ? 'No matching events' : 'No upcoming events'} message={hasFilters ? 'Try a different search or clear your filters.' : 'Check back when the next lineup is announced.'}>
           {hasFilters && <button type="button" className="button button-outline" onClick={() => setFilters({ ...emptyFilters })}>Clear filters</button>}
         </Empty>}

@@ -94,8 +94,29 @@ export function createApp(db: DatabaseSync, options: Options) {
     const tickets = whole(req.body?.tickets, 'Tickets', 1, Number.MAX_SAFE_INTEGER);
     const expectedPrice = req.body?.expectedPriceMinor === undefined
       ? undefined : whole(req.body.expectedPriceMinor, 'Expected ticket price in paise', 0, 100_000_000);
+    const requestKey = req.get('Idempotency-Key');
+    if (requestKey !== undefined && !/^[A-Za-z0-9._:-]{1,128}$/.test(requestKey)) {
+      throw new ApiError(400, 'Idempotency-Key must contain 1 to 128 letters, numbers, dots, colons, underscores or hyphens.');
+    }
+    const userId = res.locals.user.id;
+    const eventId = req.params.id;
     const booking = transaction(db, () => {
-      const event = findEvent(req.params.id);
+      if (requestKey) {
+        const original = db.prepare(`SELECT b.id, b.event_id AS eventId, b.tickets,
+          b.total_minor AS totalMinor, b.booked_at AS bookedAt, r.expected_price_minor AS expectedPrice
+          FROM booking_request_keys r JOIN bookings b ON b.id = r.booking_id
+          WHERE r.user_id = ? AND r.request_key = ?`).get(userId, requestKey);
+        if (original) {
+          const { expectedPrice: originalPrice, ...receipt } = original;
+          if (receipt.eventId !== eventId || receipt.tickets !== tickets || originalPrice !== (expectedPrice ?? null)) {
+            throw new ApiError(409, 'This idempotency key is already used for a different booking request.');
+          }
+          // Replay the confirmation even if booking history now shows a cancellation.
+          return { ...receipt, status: 'confirmed' };
+        }
+      }
+
+      const event = findEvent(eventId);
       const bookedAt = now();
       if (event.startsAt <= bookedAt) throw new ApiError(409, 'This event has already started.');
       if (event.seatsAvailable < tickets) throw new ApiError(409, 'There are not enough seats left for this booking.');
@@ -106,7 +127,11 @@ export function createApp(db: DatabaseSync, options: Options) {
       const id = randomUUID();
       db.prepare('UPDATE events SET seats_available = seats_available - ? WHERE id = ?').run(tickets, event.id);
       db.prepare(`INSERT INTO bookings (id, user_id, event_id, tickets, total_minor, booked_at, status)
-        VALUES (?, ?, ?, ?, ?, ?, 'confirmed')`).run(id, res.locals.user.id, event.id, tickets, totalMinor, bookedAt);
+        VALUES (?, ?, ?, ?, ?, ?, 'confirmed')`).run(id, userId, event.id, tickets, totalMinor, bookedAt);
+      if (requestKey) {
+        db.prepare(`INSERT INTO booking_request_keys (user_id, request_key, booking_id, expected_price_minor)
+          VALUES (?, ?, ?, ?)`).run(userId, requestKey, id, expectedPrice ?? null);
+      }
       return { id, eventId: event.id, tickets, totalMinor, bookedAt, status: 'confirmed' };
     });
     res.status(201).json(booking);

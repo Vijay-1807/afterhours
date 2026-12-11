@@ -4,7 +4,7 @@ import { Admin, AdminForm, manageTitle, type ManageAction } from './admin';
 import { Bookings } from './bookings';
 import { Dialog, Empty, Problem, Wordmark } from './components';
 import { Discover } from './discover';
-import { AuthForm, BookForm, BookingSuccess, FilterForm } from './forms';
+import { AuthForm, BookForm, BookingSuccess, FilterForm, pendingCheckout } from './forms';
 import { emptyFilters, errorMessage, RequestError, request, searchParams, type Booking, type Event, type Session } from './model';
 
 const sessionKey = 'afterhours-session';
@@ -101,6 +101,7 @@ export default function App() {
   const [version, setVersion] = useState(0);
   const [notice, setNotice] = useState('');
   const token = session?.token;
+  const userId = session?.user.id;
   const isReviewer = session?.user.role === 'reviewer';
   const canManage = session?.user.role === 'admin';
 
@@ -190,7 +191,8 @@ export default function App() {
     }} />
     <main className="frame main" id="main">
       {page === 'discover' && <Discover events={results.data?.events ?? []} featured={featured} filters={filters} setFilters={setFilters}
-        loading={results.loading} error={results.error} retry={refresh} openFilters={() => setModal({ kind: 'filters' })} book={book} />}
+        loading={results.loading} error={results.error} retry={refresh} openFilters={() => setModal({ kind: 'filters' })} book={book}
+        hasPending={event => Boolean(userId && pendingCheckout(userId, event.id))} />}
       {page === 'bookings' && (session && !isReviewer ? <Bookings key={session.user.id} bookings={bookings.data?.bookings ?? []} loading={bookings.loading}
         error={bookings.error} retry={refresh} cancel={booking => setModal({ kind: 'cancel', booking })} />
         : <section className="subpage"><h1>My bookings<span>.</span></h1>
@@ -217,8 +219,8 @@ export default function App() {
         } else setModal(modal.event ? { kind: 'book', event: modal.event } : null);
       }} />}
       {modal.kind === 'filters' && <FilterForm current={filters} apply={values => { setFilters(previous => ({ ...previous, ...values })); close(); }} />}
-      {modal.kind === 'book' && token && <BookForm event={allEvents.find(event => event.id === modal.event.id) ?? modal.event}
-        token={token} onError={failed} onSuccess={id => { setModal({ kind: 'receipt', id }); refresh(); }} />}
+      {modal.kind === 'book' && token && userId && <BookForm event={allEvents.find(event => event.id === modal.event.id) ?? modal.event}
+        token={token} userId={userId} onError={failed} onSuccess={id => { setModal({ kind: 'receipt', id }); refresh(); }} />}
       {modal.kind === 'receipt' && <BookingSuccess id={modal.id} onView={() => { close(); location.hash = '#bookings'; }} />}
       {modal.kind === 'cancel' && token && <CancelForm booking={modal.booking} token={token} done={() => finished('Booking cancelled.')} onError={failed} />}
       {modal.kind === 'admin' && token && <AdminForm action={modal.action} token={token} onSuccess={finished} onError={failed} />}

@@ -14,7 +14,8 @@
     "build": "tsc --noEmit && vite build",
     "test": "node --test test/*.test.ts",
     "coverage": "node --test --experimental-test-coverage --test-coverage-include=server/app.ts --test-coverage-include=server/database.ts --test-coverage-include=server/catalog.ts --test-coverage-include=server/security.ts test/*.test.ts",
-    "test:e2e": "npm run build && playwright test"
+    "test:e2e": "npm run build && playwright test --project=chromium",
+    "test:e2e:cross-browser": "npm run build && playwright test --project=firefox --project=webkit"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "5.3.1",

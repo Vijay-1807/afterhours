@@ -8,9 +8,13 @@ export default defineConfig({
   testDir: './test/browser',
   workers: 1,
   reporter: 'list',
+  projects: [
+    { name: 'chromium', use: { browserName: 'chromium', channel: process.env.PLAYWRIGHT_CHANNEL || undefined } },
+    { name: 'firefox', grep: /@core/, use: { browserName: 'firefox' } },
+    { name: 'webkit', grep: /@core/, use: { browserName: 'webkit' } },
+  ],
   use: {
     baseURL: 'http://127.0.0.1:' + port,
-    channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
     viewport: { width: 1440, height: 1000 },
     trace: 'retain-on-failure',
   },

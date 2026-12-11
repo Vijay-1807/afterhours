@@ -65,13 +65,14 @@ export class RequestError extends Error {
 }
 
 export async function request<T>(path: string, options: {
-  token?: string; method?: string; body?: unknown; signal?: AbortSignal;
+  token?: string; method?: string; body?: unknown; signal?: AbortSignal; idempotencyKey?: string;
 } = {}): Promise<T> {
-  const { token, method, body, signal } = options;
+  const { token, method, body, signal, idempotencyKey } = options;
   const res = await fetch('/api' + path, {
     method, signal,
     headers: {
       ...(token ? { Authorization: 'Bearer ' + token } : {}),
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),

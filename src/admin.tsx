@@ -11,7 +11,7 @@ export function Admin({ events, loading, error, manage, retry }: {
 }) {
   return <section className="subpage">
     <div className="admin-head"><div><h1>Box office<span>.</span></h1>
-      <p className="subpage-description">{manage ? 'Manage your listings and ticket inventory.' : 'Read-only reviewer access. View event listings and seat inventory.'}</p></div>
+      <p className="subpage-description">{manage ? 'Manage your listings and ticket inventory.' : <>Read-only reviewer access. View listings and seat inventory. An administrator can add, edit, restock or delete events. <a className="inline-link" href="https://github.com/Vijay-1807/afterhours#run-locally">Try the local admin demo</a>.</>}</p></div>
       {manage && <button className="button button-dark" onClick={() => manage({ kind: 'create' })}><Plus size={17} /> Add event</button>}
     </div>
     {error ? <div className="stack"><Problem message={error} /><button className="button button-outline self-start" onClick={retry}>Try again</button></div>

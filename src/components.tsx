@@ -42,7 +42,7 @@ export function EventMeta({ event }: { event: Pick<Event, 'startsAt' | 'venue'> 
   </div>;
 }
 
-export function EventCard({ event, onBook }: { event: Event; onBook: () => void }) {
+export function EventCard({ event, onBook, resume }: { event: Event; onBook: () => void; resume: boolean }) {
   const date = new Date(event.startsAt);
   const started = +date <= Date.now();
   const soldOut = event.seatsAvailable <= 0;
@@ -58,9 +58,9 @@ export function EventCard({ event, onBook }: { event: Event; onBook: () => void 
       <strong>{event.priceMinor ? money(event.priceMinor) : 'Free'}</strong>
       {event.priceMinor > 0 && <span className="from">per ticket</span>}
     </div>
-    <button type="button" className="button button-dark button-small event-book" onClick={onBook} disabled={soldOut || started}
-      aria-label={started ? 'Event started' : soldOut ? 'Sold out' : 'Book ' + event.name}>
-      {started ? 'Started' : soldOut ? 'Sold out' : <>Book <ArrowUpRight size={15} aria-hidden="true" /></>}
+    <button type="button" className="button button-dark button-small event-book" onClick={onBook} disabled={!resume && (soldOut || started)}
+      aria-label={resume ? 'Resume booking for ' + event.name : started ? 'Event started' : soldOut ? 'Sold out' : 'Book ' + event.name}>
+      {resume ? 'Resume booking' : started ? 'Started' : soldOut ? 'Sold out' : <>Book <ArrowUpRight size={15} aria-hidden="true" /></>}
     </button>
   </article>;
 }

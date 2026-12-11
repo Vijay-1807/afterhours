@@ -1,6 +1,6 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowRight, Check, Minus, Plus, Ticket } from 'lucide-react';
-import { advancedKeys, errorMessage, eventImage, money, request, type Event, type Filters, type Session } from './model';
+import { advancedKeys, errorMessage, eventImage, money, request, RequestError, type Event, type Filters, type Session } from './model';
 import { EventMeta, Problem } from './components';
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -71,28 +71,66 @@ export function FilterForm({ current, apply }: { current: Filters; apply: (value
   </form>;
 }
 
-export function BookForm({ event, token, onSuccess, onError }: {
-  event: Event; token: string; onSuccess: (reference: string) => void; onError: (error: unknown) => void;
+type CheckoutAttempt = { key: string; tickets: number; priceMinor: number };
+const checkoutStorageKey = (userId: string, eventId: string) => 'afterhours-checkout:' + userId + ':' + eventId;
+
+export function pendingCheckout(userId: string, eventId: string): CheckoutAttempt | null {
+  try {
+    const saved: CheckoutAttempt | null = JSON.parse(sessionStorage.getItem(checkoutStorageKey(userId, eventId)) ?? 'null');
+    return saved && typeof saved.key === 'string' && /^[a-f0-9]{32}$/.test(saved.key) &&
+      Number.isSafeInteger(saved.tickets) && saved.tickets > 0 &&
+      Number.isSafeInteger(saved.priceMinor) && saved.priceMinor >= 0 ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+export function BookForm({ event, token, userId, onSuccess, onError }: {
+  event: Event; token: string; userId: string; onSuccess: (reference: string) => void; onError: (error: unknown) => void;
 }) {
-  const [tickets, setTickets] = useState('1');
+  const [pending, setPending] = useState(() => pendingCheckout(userId, event.id));
+  const [tickets, setTickets] = useState(() => String(pending?.tickets ?? 1));
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
   const [error, setError] = useState('');
   const count = Number(tickets);
   const canBook = Date.parse(event.startsAt) > Date.now() && event.seatsAvailable > 0;
-  const max = Math.min(event.seatsAvailable, event.priceMinor ? Math.floor(Number.MAX_SAFE_INTEGER / event.priceMinor) : Number.MAX_SAFE_INTEGER);
+  const max = pending?.tickets ?? Math.min(event.seatsAvailable, event.priceMinor ? Math.floor(Number.MAX_SAFE_INTEGER / event.priceMinor) : Number.MAX_SAFE_INTEGER);
+  const validQuantity = Number.isSafeInteger(count) && count >= 1 && count <= max;
+  const storageKey = checkoutStorageKey(userId, event.id);
+  const priceMinor = pending?.priceMinor ?? event.priceMinor;
+
+  function clearAttempt() {
+    sessionStorage.removeItem(storageKey);
+    setPending(null);
+  }
 
   async function submit(form: FormEvent<HTMLFormElement>) {
     form.preventDefault();
-    if (!canBook || !Number.isInteger(count) || count < 1 || count > max) return;
+    if (submitting.current || (!pending && (!canBook || !validQuantity))) return;
+    submitting.current = true;
     setBusy(true);
     setError('');
     try {
-      const booking = await request<{ id: string }>('/events/' + event.id + '/book', { token, method: 'POST', body: { tickets: count, expectedPriceMinor: event.priceMinor } });
+      const attempt = pending ?? {
+        key: Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join(''),
+        tickets: count,
+        priceMinor: event.priceMinor,
+      };
+      sessionStorage.setItem(storageKey, JSON.stringify(attempt));
+      setPending(attempt);
+      const booking = await request<{ id: string }>('/events/' + event.id + '/book', {
+        token, method: 'POST', idempotencyKey: attempt.key,
+        body: { tickets: attempt.tickets, expectedPriceMinor: attempt.priceMinor },
+      });
+      clearAttempt();
       onSuccess(booking.id);
     } catch (error) {
+      if (error instanceof RequestError && [400, 404, 409].includes(error.status)) clearAttempt();
       setError(errorMessage(error));
       onError(error);
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -105,16 +143,17 @@ export function BookForm({ event, token, onSuccess, onError }: {
     <div className="quantity-row">
       <div><label htmlFor="tickets" className="font-semibold">Tickets</label><p className="muted">{event.seatsAvailable} available</p></div>
       <div className="stepper">
-        <button type="button" aria-label="Remove one ticket" disabled={count <= 1 || busy} onClick={() => setTickets(String(count - 1))}><Minus size={16} /></button>
-        <input id="tickets" type="number" min={1} max={max} step={1} required value={tickets} onChange={form => setTickets(form.target.value)} />
-        <button type="button" aria-label="Add one ticket" disabled={count >= max || busy} onClick={() => setTickets(String(Math.max(0, count) + 1))}><Plus size={16} /></button>
+        <button type="button" aria-label="Remove one ticket" disabled={count <= 1 || busy || !!pending} onClick={() => setTickets(String(count - 1))}><Minus size={16} /></button>
+        <input id="tickets" type="number" min={1} max={max} step={1} required disabled={busy || !!pending} value={tickets} onChange={form => setTickets(form.target.value)} />
+        <button type="button" aria-label="Add one ticket" disabled={count >= max || busy || !!pending} onClick={() => setTickets(String(Math.max(0, count) + 1))}><Plus size={16} /></button>
       </div>
     </div>
-    <div className="total-row"><span>Total</span><strong>{money(count >= 1 && count <= max ? count * event.priceMinor : 0)}</strong></div>
+    <div className="total-row"><span>Total</span><strong>{money(validQuantity ? count * priceMinor : 0)}</strong></div>
     {error && <Problem message={error} />}
-    {!canBook && <Problem message="This event is no longer available to book." />}
-    <button className="button button-dark" disabled={!canBook || busy || !Number.isInteger(count) || count < 1 || count > max}>
-      <Ticket size={18} /> {busy ? 'Reserving…' : 'Confirm booking'}
+    {pending && !busy && <p className="muted">Retry to check the same request. A retry cannot reserve extra tickets.</p>}
+    {!pending && !canBook && <Problem message="This event is no longer available to book." />}
+    <button className="button button-dark" disabled={busy || (!pending && (!canBook || !validQuantity))}>
+      <Ticket size={18} /> {busy ? 'Reserving…' : pending ? 'Retry booking' : 'Confirm booking'}
     </button>
   </form>;
 }

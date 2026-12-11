@@ -30,6 +30,14 @@ export function openDatabase(filename: string) {
       status TEXT NOT NULL CHECK (status IN ('confirmed', 'cancelled'))
     ) STRICT;
 
+    CREATE TABLE IF NOT EXISTS booking_request_keys (
+      user_id TEXT NOT NULL REFERENCES users(id),
+      request_key TEXT NOT NULL,
+      booking_id TEXT NOT NULL UNIQUE REFERENCES bookings(id),
+      expected_price_minor INTEGER,
+      PRIMARY KEY (user_id, request_key)
+    ) STRICT;
+
     CREATE INDEX IF NOT EXISTS events_start ON events(starts_at) WHERE deleted_at IS NULL;
     CREATE INDEX IF NOT EXISTS bookings_owner ON bookings(user_id, booked_at);
     CREATE INDEX IF NOT EXISTS bookings_confirmed_event ON bookings(event_id) WHERE status = 'confirmed';

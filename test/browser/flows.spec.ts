@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
 
 async function capture(page: Page, name: string, fullPage = false) {
@@ -32,12 +33,12 @@ test('desktop visitors can search, filter, and identify sold-out events', async 
   await expect(page.getByRole('heading', { name: 'The Floodlight Derby' })).toBeVisible();
 });
 
-test('a new user can complete a booking, review the record and cancel it', async ({ page }) => {
+test('a new user can complete a booking, review the record and cancel it', { tag: '@core' }, async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Book Night Signal', exact: true }).click();
   await page.getByRole('button', { name: 'Create an account' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Browser Reviewer');
-  await page.getByLabel('Email').fill('reviewer@afterhours.test');
+  await page.getByLabel('Email').fill('customer-' + randomUUID() + '@afterhours.test');
   await page.getByLabel('Password').fill('reviewer-password');
   await page.getByRole('button', { name: 'Create account', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Book tickets' })).toBeVisible();
@@ -139,7 +140,7 @@ test('favicon, refraction and reduced-motion settings render at narrow and table
 });
 
 
-test('reviewers can sign in on mobile and inspect the Box office without edit controls', async ({ page }) => {
+test('reviewers can sign in on mobile and inspect the Box office without edit controls', { tag: '@core' }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#box-office');
   await page.getByRole('main').getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -153,4 +154,62 @@ test('reviewers can sign in on mobile and inspect the Box office without edit co
   }
   expect(await page.locator('html').evaluate(element => element.scrollWidth)).toBe(390);
   await capture(page, 'box-office-mobile', true);
+});
+
+
+test('checkout resumes after reload when a response is lost after the last seat commits', { tag: '@core' }, async ({ page, request }) => {
+  const email = 'retry-' + randomUUID() + '@afterhours.test';
+  const password = 'checkout-test-pass';
+  const registration = await request.post('/api/auth/register', { data: { name: 'Retry Tester', email, password } });
+  expect(registration.status()).toBe(201);
+  const customerHeaders = { Authorization: 'Bearer ' + (await registration.json()).token };
+  const admin = await request.post('/api/auth/login', { data: { email: 'admin@afterhours.test', password: 'afterhours-admin' } });
+  const adminHeaders = { Authorization: 'Bearer ' + (await admin.json()).token };
+  const suffix = randomUUID().slice(0, 8);
+  const name = 'Last Seat ' + suffix;
+  const created = await request.post('/api/events', { headers: adminHeaders, data: {
+    code: 'RETRY-' + suffix, name, venue: 'Studio Hall', category: 'theatre',
+    startsAt: '2099-06-25T14:30:00Z', priceMinor: 49900, seats: 1,
+  } });
+  expect(created.status()).toBe(201);
+  const event = await created.json();
+  const path = '/api/events/' + event.id + '/book';
+
+  try {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Password').fill(password);
+    await page.getByRole('dialog').getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.getByRole('button', { name: 'Book ' + name, exact: true }).click();
+
+    let first: { id: string; totalMinor: number } | undefined;
+    await page.route('**' + path, async route => {
+      const committed = await route.fetch();
+      expect(committed.status()).toBe(201);
+      first = await committed.json();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await page.getByRole('button', { name: 'Confirm booking' }).click();
+    await expect(page.getByRole('alert')).toContainText('Could not reach Afterhours');
+    await page.reload();
+    await page.getByRole('button', { name: 'Resume booking for ' + name, exact: true }).click();
+    await expect(page.getByLabel('Tickets', { exact: true })).toHaveValue('1');
+    const replayPromise = page.waitForResponse(response => response.url().endsWith(path));
+    await page.getByRole('button', { name: 'Retry booking', exact: true }).click();
+    const replay = await replayPromise;
+    expect(replay.status()).toBe(201);
+    expect(await replay.json()).toEqual(first);
+    await expect(page.getByRole('dialog', { name: 'Booking confirmed' })).toBeVisible();
+
+    const history = await request.get('/api/bookings/me', { headers: customerHeaders });
+    const { bookings } = await history.json();
+    expect(bookings).toHaveLength(1);
+    expect(bookings[0]).toMatchObject({ id: first!.id, tickets: 1, totalMinor: 49900 });
+    const catalogue = await request.get('/api/catalog');
+    const { events } = await catalogue.json();
+    expect(events.find((entry: { id: string }) => entry.id === event.id).seatsAvailable).toBe(0);
+  } finally {
+    await request.delete('/api/events/' + event.id, { headers: adminHeaders });
+  }
 });
