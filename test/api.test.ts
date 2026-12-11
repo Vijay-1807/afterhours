@@ -185,3 +185,25 @@ test('administrators can add seats and delete events while booking records stay 
   assert.equal(mine.body.bookings.find((entry: ResponseBody) => entry.id === booking.body.id).event.name, current.name);
   assert.equal((await post('/bookings/' + booking.body.id + '/cancel', member)).status, 200);
 });
+
+test('a stale checkout price returns a conflict without consuming seats', async () => {
+  const current = await event();
+  const path = '/events/' + current.id;
+  await request('PUT', path, admin, { priceMinor: 299900 });
+  const result = await post(path + '/book', member, { tickets: 1, expectedPriceMinor: current.priceMinor });
+  assert.equal(result.status, 409);
+  assert.match(result.body.error, /price has changed/i);
+  assert.equal(await availability(current.id), 4);
+  assert.equal((await post(path + '/book', member, { tickets: 1, expectedPriceMinor: 299900 })).status, 201);
+});
+
+test('administrator inventory changes reserve space for tickets that may be returned', async () => {
+  const current = await event({ priceMinor: 0, seats: Number.MAX_SAFE_INTEGER });
+  const path = '/events/' + current.id;
+  const booked = await post(path + '/book', member, { tickets: 1 });
+  assert.equal(booked.status, 201);
+  assert.equal((await post(path + '/add-seats', admin, { seats: 1 })).status, 409);
+  assert.equal((await request('PUT', path, admin, { seats: Number.MAX_SAFE_INTEGER })).status, 409);
+  assert.equal((await post('/bookings/' + booked.body.id + '/cancel', member)).status, 200);
+  assert.equal(await availability(current.id), Number.MAX_SAFE_INTEGER);
+});
