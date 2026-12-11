@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createApp } from '../server/app.ts';
 import { openDatabase } from '../server/database.ts';
+import { openAdminSandbox, sandboxAdmin } from '../server/seed-data.ts';
 import { createAdmin, seedReviewer } from '../server/security.ts';
 
 const directory = mkdtempSync(join(tmpdir(), 'afterhours-'));
@@ -281,10 +282,8 @@ test('concurrent copies share a receipt, and key conflicts cannot mutate invento
 
 test('the sandbox admin can edit and reset sample listings without affecting the main application', async () => {
   const mainEvent = await event({ name: 'Main Only', seats: 4 });
-  const demoDb = openDatabase('');
-  const resetSandbox = () => { demoDb.exec('DELETE FROM events'); };
-  const sandbox = createApp(demoDb, { secret, clock: () => now, resetSandbox });
-  await createAdmin(demoDb, { name: 'Sandbox Admin', email: 'sandbox@example.test', password: 'sandbox-test-admin' });
+  const { db: demoDb, resetSandbox } = await openAdminSandbox();
+  const sandbox = createApp(demoDb, { secret, resetSandbox });
   const listener = await new Promise<Server>((resolve, reject) => {
     const running = sandbox.listen(0, '127.0.0.1', error => error ? reject(error) : resolve(running));
   });
@@ -299,7 +298,7 @@ test('the sandbox admin can edit and reset sample listings without affecting the
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-    const login = await send('POST', '/auth/login', undefined, { email: 'sandbox@example.test', password: 'sandbox-test-admin' });
+    const login = await send('POST', '/auth/login', undefined, sandboxAdmin);
     assert.equal(login.status, 200);
     const { token } = await login.json() as ResponseBody;
     assert.equal((await request('GET', '/admin/events', admin)).body.sandbox, false);
@@ -313,6 +312,10 @@ test('the sandbox admin can edit and reset sample listings without affecting the
     assert.equal((await send('DELETE', '/events/' + listing.id, token)).status, 204);
     assert.equal((await send('POST', '/admin/sandbox/reset')).status, 401);
     assert.equal((await send('POST', '/admin/sandbox/reset', token)).status, 204);
+    const restored = await (await send('GET', '/admin/events', token)).json() as ResponseBody;
+    assert.equal(restored.events.length, 4);
+    assert(restored.events.some((row: ResponseBody) => row.code === 'NIGHT-SIGNAL' && row.seatsAvailable === 84));
+    assert(!restored.events.some((row: ResponseBody) => row.id === listing.id));
     assert.equal((await post('/admin/sandbox/reset', admin)).status, 404);
     const main = (await request('GET', '/events', member)).body.events;
     assert(main.some((row: ResponseBody) => row.id === mainEvent.id && row.seatsAvailable === 4));

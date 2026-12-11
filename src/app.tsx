@@ -148,7 +148,7 @@ export default function App() {
   const filteredPath = catalog + (token ? '/search' : '') + '?' + query;
   const filtered = useResource<{ events: Event[] }>(page === 'discover' && query ? filteredPath : null, token, version, unauthorized);
   const bookings = useResource<{ bookings: Booking[] }>(page === 'bookings' && token && !isReviewer ? '/bookings/me' : null, token, version, unauthorized);
-  const admin = useResource<{ events: Event[] }>(page === 'admin' && (canManage || isReviewer) ? '/admin/events' : null, token, version, unauthorized);
+  const admin = useResource<{ events: Event[]; sandbox: boolean }>(page === 'admin' && (canManage || isReviewer) ? '/admin/events' : null, token, version, unauthorized);
   const results = query ? filtered : base;
   const allEvents = base.data?.events ?? [];
   const featured = allEvents.find(event => event.code === 'NIGHT-SIGNAL') ?? allEvents.find(event => event.seatsAvailable > 0);
@@ -200,7 +200,7 @@ export default function App() {
             <button className="button button-dark" onClick={() => signIn()}>Sign in <ArrowUpRight size={16} /></button>
           </Empty></section>)}
       {page === 'admin' && (canManage || isReviewer ?
-        <Admin events={admin.data?.events ?? []} loading={admin.loading} error={admin.error} retry={refresh}
+        <Admin events={admin.data?.events ?? []} sandbox={admin.data?.sandbox} loading={admin.loading} error={admin.error} retry={refresh}
           manage={canManage ? action => setModal({ kind: 'admin', action }) : undefined} />
         : <section className="subpage"><h1>Box office<span>.</span></h1><Empty title="Administrator access" message="Sign in with an administrator or reviewer account to open the Box office.">
           <button className="button button-dark" onClick={() => signIn()}>Sign in <ArrowUpRight size={16} /></button>

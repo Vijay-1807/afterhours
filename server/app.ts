@@ -5,7 +5,7 @@ import { ApiError, transaction, withUnique } from './database.ts';
 import { authenticate, createUser, requireAdmin, requireBookingAccess, requireBoxOffice, requireUser, session } from './security.ts';
 import { eventColumns, eventInput, upcoming, whole, type Event } from './catalog.ts';
 
-type Options = { secret: string; clock?: () => Date; logger?: (error: unknown) => void; staticDir?: string };
+type Options = { secret: string; clock?: () => Date; logger?: (error: unknown) => void; staticDir?: string; resetSandbox?: () => void };
 
 export function createApp(db: DatabaseSync, options: Options) {
   const app = express();
@@ -29,9 +29,17 @@ export function createApp(db: DatabaseSync, options: Options) {
   api.use('/bookings', requireBookingAccess);
   api.get('/events', (_req, res) => res.json({ events: upcoming(db, now(), {}) }));
   api.get('/events/search', (req, res) => res.json({ events: upcoming(db, now(), req.query) }));
+  const resetSandbox = options.resetSandbox;
   api.get('/admin/events', requireBoxOffice, (_req, res) => {
-    res.json({ events: db.prepare(`SELECT ${eventColumns} FROM events WHERE deleted_at IS NULL ORDER BY starts_at, id`).all() });
+    const events = db.prepare(`SELECT ${eventColumns} FROM events WHERE deleted_at IS NULL ORDER BY starts_at, id`).all();
+    res.json({ events, sandbox: Boolean(resetSandbox) });
   });
+  if (resetSandbox) {
+    api.post('/admin/sandbox/reset', requireAdmin, (_req, res) => {
+      resetSandbox();
+      res.status(204).end();
+    });
+  }
 
   function findEvent(id: string) {
     const event = db.prepare(`SELECT ${eventColumns} FROM events WHERE id = ? AND deleted_at IS NULL`).get(id) as Event | undefined;
