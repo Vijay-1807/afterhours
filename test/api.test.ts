@@ -6,12 +6,13 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createApp } from '../server/app.ts';
 import { openDatabase } from '../server/database.ts';
-import { createAdmin } from '../server/security.ts';
+import { createAdmin, createUser } from '../server/security.ts';
 
 const directory = mkdtempSync(join(tmpdir(), 'afterhours-'));
 const filename = join(directory, 'test.sqlite');
 const now = new Date('2030-01-01T00:00:00Z');
 const secret = 'integration-test-secret-only-123456';
+const reviewerCredentials = { name: 'Box Office Reviewer', email: 'reviewer@example.test', password: 'reviewer-pass123' };
 let db: ReturnType<typeof openDatabase>;
 let server: Server;
 let origin: string;
@@ -55,7 +56,8 @@ async function availability(id: string) {
 before(async () => {
   db = openDatabase(filename);
   await createAdmin(db, { name: 'Admin', email: 'admin@example.test', password: 'admin-pass123' });
-  const app = createApp(db, { secret, clock: () => now, logger: () => {} });
+  const reviewer = await createUser(db, reviewerCredentials);
+  const app = createApp(db, { secret, reviewerId: reviewer.id, clock: () => now, logger: () => {} });
   await new Promise<void>((resolve, reject) => {
     server = app.listen(0, '127.0.0.1', error => error ? reject(error) : resolve());
   });
@@ -206,4 +208,25 @@ test('administrator inventory changes reserve space for tickets that may be retu
   assert.equal((await request('PUT', path, admin, { seats: Number.MAX_SAFE_INTEGER })).status, 409);
   assert.equal((await post('/bookings/' + booked.body.id + '/cancel', member)).status, 200);
   assert.equal(await availability(current.id), Number.MAX_SAFE_INTEGER);
+});
+
+
+test('a public reviewer can read Box office but cannot change inventory or access bookings', async () => {
+  const current = await event();
+  const login = await post('/auth/login', undefined, reviewerCredentials);
+  assert.equal(login.status, 200);
+  assert.equal(login.body.user.role, 'reviewer');
+  const token = login.body.token;
+  const listing = await request('GET', '/admin/events', token);
+  assert.equal(listing.status, 200);
+  assert(listing.body.events.some((entry: ResponseBody) => entry.id === current.id));
+  assert.equal((await request('GET', '/admin/events', member)).status, 403);
+  assert.equal((await post('/events', token, fixture())).status, 403);
+  assert.equal((await request('PUT', '/events/' + current.id, token, { name: 'Changed' })).status, 403);
+  assert.equal((await request('DELETE', '/events/' + current.id, token)).status, 403);
+  assert.equal((await post('/events/' + current.id + '/add-seats', token, { seats: 2 })).status, 403);
+  assert.equal((await post('/events/' + current.id + '/book', token, { tickets: 1 })).status, 403);
+  assert.equal((await request('GET', '/bookings/me', token)).status, 403);
+  assert.equal((await post('/bookings/other/cancel', token)).status, 403);
+  assert.equal(await availability(current.id), 4);
 });
