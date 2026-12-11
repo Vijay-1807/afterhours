@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createApp } from '../server/app.ts';
 import { openDatabase } from '../server/database.ts';
-import { openAdminSandbox, sandboxAdmin } from '../server/seed-data.ts';
+import { openAdminSandbox } from '../server/seed-data.ts';
 import { createAdmin, seedReviewer } from '../server/security.ts';
 
 const directory = mkdtempSync(join(tmpdir(), 'afterhours-'));
@@ -298,7 +298,16 @@ test('the sandbox admin can edit and reset sample listings without affecting the
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-    const login = await send('POST', '/auth/login', undefined, sandboxAdmin);
+    const adminDemo = { email: 'admin@afterhours.test', password: 'afterhours-admin' };
+    const customerDemo = { email: 'demo@afterhours.test', password: 'afterhours-demo' };
+    const advertised = await send('GET', '/demo-accounts');
+    assert.equal(advertised.status, 200);
+    assert.deepEqual((await advertised.json() as ResponseBody).accounts, [
+      { role: 'admin', ...adminDemo }, { role: 'customer', ...customerDemo },
+    ]);
+    assert.deepEqual((await request('GET', '/demo-accounts')).body.accounts, []);
+
+    const login = await send('POST', '/auth/login', undefined, adminDemo);
     assert.equal(login.status, 200);
     const { token } = await login.json() as ResponseBody;
     assert.equal((await request('GET', '/admin/events', admin)).body.sandbox, false);
@@ -309,6 +318,17 @@ test('the sandbox admin can edit and reset sample listings without affecting the
     assert.equal((await send('PUT', '/events/' + listing.id, token, { name: 'Edited Sandbox Listing' })).status, 200);
     const restocked = await send('POST', '/events/' + listing.id + '/add-seats', token, { seats: 3 });
     assert.equal((await restocked.json() as ResponseBody).seatsAvailable, 5);
+    const guest = await send('GET', '/catalog');
+    assert.equal(guest.status, 200);
+    assert((await guest.json() as ResponseBody).events.some((row: ResponseBody) => row.id === listing.id));
+    const customerLogin = await send('POST', '/auth/login', undefined, customerDemo);
+    assert.equal(customerLogin.status, 200);
+    const customer = await customerLogin.json() as ResponseBody;
+    assert.equal(customer.user.role, 'customer');
+    assert.equal((await send('GET', '/admin/events', customer.token)).status, 403);
+    assert.equal((await send('POST', '/admin/sandbox/reset', customer.token)).status, 403);
+    const booked = await send('POST', '/events/' + listing.id + '/book', customer.token, { tickets: 1 });
+    assert.equal(booked.status, 201);
     assert.equal((await send('DELETE', '/events/' + listing.id, token)).status, 204);
     assert.equal((await send('POST', '/admin/sandbox/reset')).status, 401);
     assert.equal((await send('POST', '/admin/sandbox/reset', token)).status, 204);
