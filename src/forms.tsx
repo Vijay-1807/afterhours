@@ -87,7 +87,7 @@ export function BookForm({ event, token, onSuccess, onError }: {
     setBusy(true);
     setError('');
     try {
-      const booking = await request<{ id: string }>('/events/' + event.id + '/book', { token, method: 'POST', body: { tickets: count } });
+      const booking = await request<{ id: string }>('/events/' + event.id + '/book', { token, method: 'POST', body: { tickets: count, expectedPriceMinor: event.priceMinor } });
       onSuccess(booking.id);
     } catch (error) {
       setError(errorMessage(error));

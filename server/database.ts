@@ -28,6 +28,7 @@ export function openDatabase(filename: string) {
 
     CREATE INDEX IF NOT EXISTS events_start ON events(starts_at) WHERE deleted_at IS NULL;
     CREATE INDEX IF NOT EXISTS bookings_owner ON bookings(user_id, booked_at);
+    CREATE INDEX IF NOT EXISTS bookings_confirmed_event ON bookings(event_id) WHERE status = 'confirmed';
   `);
   return db;
 }

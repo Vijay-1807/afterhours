@@ -38,6 +38,14 @@ export function createApp(db: DatabaseSync, options: Options) {
     return event;
   }
 
+  function checkSeatCapacity(id: string, seatsAvailable: number) {
+    const { reserved } = db.prepare(`SELECT COALESCE(SUM(tickets), 0) AS reserved
+      FROM bookings WHERE event_id = ? AND status = 'confirmed'`).get(id)!;
+    if (seatsAvailable > Number.MAX_SAFE_INTEGER - Number(reserved)) {
+      throw new ApiError(409, 'Total seats including confirmed tickets would exceed the supported limit.');
+    }
+  }
+
   api.post('/events', requireAdmin, (req, res) => {
     const event = { id: randomUUID(), ...eventInput(req.body ?? {}) };
     withUnique('This event code is already in use.', () => {
@@ -52,6 +60,7 @@ export function createApp(db: DatabaseSync, options: Options) {
     const result = transaction(db, () => {
       const id = req.params.id;
       const event = eventInput(req.body ?? {}, findEvent(id));
+      if (req.body?.seats !== undefined) checkSeatCapacity(id, event.seatsAvailable);
       withUnique('This event code is already in use.', () => {
         db.prepare(`UPDATE events SET code = ?, name = ?, venue = ?, category = ?, starts_at = ?,
           price_minor = ?, seats_available = ? WHERE id = ?`).run(event.code, event.name, event.venue,
@@ -72,7 +81,8 @@ export function createApp(db: DatabaseSync, options: Options) {
     const seats = whole(req.body?.seats, 'Seats', 1, 1_000_000);
     const event = transaction(db, () => {
       const current = findEvent(req.params.id);
-      const seatsAvailable = whole(current.seatsAvailable + seats, 'Available seats', 1, Number.MAX_SAFE_INTEGER);
+      const seatsAvailable = current.seatsAvailable + seats;
+      checkSeatCapacity(current.id, seatsAvailable);
       db.prepare('UPDATE events SET seats_available = ? WHERE id = ?').run(seatsAvailable, current.id);
       return { ...current, seatsAvailable };
     });
@@ -81,11 +91,16 @@ export function createApp(db: DatabaseSync, options: Options) {
 
   api.post('/events/:id/book', (req, res) => {
     const tickets = whole(req.body?.tickets, 'Tickets', 1, Number.MAX_SAFE_INTEGER);
+    const expectedPrice = req.body?.expectedPriceMinor === undefined
+      ? undefined : whole(req.body.expectedPriceMinor, 'Expected ticket price in paise', 0, 100_000_000);
     const booking = transaction(db, () => {
       const event = findEvent(req.params.id);
       const bookedAt = now();
       if (event.startsAt <= bookedAt) throw new ApiError(409, 'This event has already started.');
       if (event.seatsAvailable < tickets) throw new ApiError(409, 'There are not enough seats left for this booking.');
+      if (expectedPrice !== undefined && expectedPrice !== event.priceMinor) {
+        throw new ApiError(409, 'The ticket price has changed. Review the new total before confirming.');
+      }
       const totalMinor = whole(tickets * event.priceMinor, 'Booking total', 0, Number.MAX_SAFE_INTEGER);
       const id = randomUUID();
       db.prepare('UPDATE events SET seats_available = seats_available - ? WHERE id = ?').run(tickets, event.id);
